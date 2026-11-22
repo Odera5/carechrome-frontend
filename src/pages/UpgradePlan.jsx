@@ -108,10 +108,19 @@ export default function UpgradePlan() {
       })
     : null;
 
+  const nextPaymentDate = paystackNextPaymentDate
+    ? new Date(paystackNextPaymentDate)
+    : null;
+  const accessThroughDate = subscriptionEnds
+    ? new Date(subscriptionEnds)
+    : null;
   const billingDateMismatch = Boolean(
-    paystackNextPaymentDate &&
-      subscriptionEnds &&
-      new Date(paystackNextPaymentDate) < new Date(subscriptionEnds),
+    nextPaymentDate &&
+      accessThroughDate &&
+      !Number.isNaN(nextPaymentDate.getTime()) &&
+      !Number.isNaN(accessThroughDate.getTime()) &&
+      nextPaymentDate.toDateString() !== accessThroughDate.toDateString() &&
+      nextPaymentDate < accessThroughDate,
   );
 
   // Prices
