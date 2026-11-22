@@ -31,6 +31,7 @@ export default function UpgradePlan() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [enterpriseCheckoutLoading, setEnterpriseCheckoutLoading] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
+  const [resumeLoading, setResumeLoading] = useState(false);
   const [billingInfo, setBillingInfo] = useState(null);
   const [toast, setToast] = useState(null);
   const [confirmConfig, setConfirmConfig] = useState(null);
@@ -90,7 +91,7 @@ export default function UpgradePlan() {
     });
   }, [subscriptionEnds, isAnnual]);
 
-  const formattedRenewalDate = subscriptionEnds
+  const formattedAccessThroughDate = subscriptionEnds
     ? new Date(subscriptionEnds).toLocaleDateString("en-US", {
         year: "numeric",
         month: "long",
@@ -104,7 +105,7 @@ export default function UpgradePlan() {
         month: "long",
         day: "numeric",
       })
-    : formattedRenewalDate;
+    : null;
 
   // Prices
   const proPrice = isAnnual ? "NGN 1,000,000" : "NGN 100,000";
@@ -157,6 +158,14 @@ export default function UpgradePlan() {
 
     try {
       setLoading(true);
+
+      if (currentPaidPeriodActive) {
+        setToast({
+          message: `Your access is already paid through ${formattedAccessThroughDate || "the current period end"}. You can start a new subscription after that date.`,
+          type: "error",
+        });
+        return;
+      }
 
       if (!paystackBillingAvailable) {
         throw new Error("Paystack billing is currently available only to Nigerian clinics.");
@@ -213,6 +222,36 @@ export default function UpgradePlan() {
       });
     } finally {
       setCancelLoading(false);
+    }
+  };
+
+  const executeResumeAutoRenew = async () => {
+    try {
+      setResumeLoading(true);
+      const response = await api.post(
+        "/billing/paystack/resume",
+        UPGRADE_PLAN_AUDIT_PAYLOAD,
+      );
+      const updatedClinic = response.data?.clinic || null;
+      if (updatedClinic) {
+        setBillingInfo(updatedClinic);
+        syncStoredUserClinic(updatedClinic);
+      }
+      setToast({
+        message:
+          response.data?.message || "Auto-renew has been resumed successfully.",
+        type: "success",
+      });
+    } catch (error) {
+      setToast({
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "We could not resume the subscription.",
+        type: "error",
+      });
+    } finally {
+      setResumeLoading(false);
     }
   };
 
@@ -360,10 +399,10 @@ export default function UpgradePlan() {
           >
             <Crown size={16} />{" "}
             {currentPaidPeriodActive
-              ? `Subscription cancelled - Access until: ${formattedRenewalDate || formattedNextPaymentDate || "current period end"}${remainingPaidDays > 0 ? ` (${remainingPaidDays} days remaining)` : ""}`
+              ? `Subscription cancelled - Access until: ${formattedAccessThroughDate || formattedNextPaymentDate || "current period end"}${remainingPaidDays > 0 ? ` (${remainingPaidDays} days remaining)` : ""}`
               : autoRenewCanceled
-                ? `Auto-renew canceled - Access until: ${formattedRenewalDate || formattedNextPaymentDate || "current period end"}${remainingPaidDays > 0 ? ` (${remainingPaidDays} days remaining)` : ""}`
-                : `Subscription Active - Next payment: ${formattedNextPaymentDate || formattedRenewalDate}`}
+                ? `Auto-renew canceled - Access until: ${formattedAccessThroughDate || formattedNextPaymentDate || "current period end"}${remainingPaidDays > 0 ? ` (${remainingPaidDays} days remaining)` : ""}`
+                : `Subscription Active - Next payment: ${formattedNextPaymentDate || "not available"} · Access through: ${formattedAccessThroughDate || "not available"}`}
           </p>
         )}
 
@@ -455,11 +494,19 @@ export default function UpgradePlan() {
                     <div className="flex items-center gap-2 font-bold text-amber-950">
                       <Sparkles size={16} className="text-amber-600 shrink-0" />
                       <span>
-                        Access active until {formattedRenewalDate || "period end"}
+                        Access active until {formattedAccessThroughDate || "period end"}
                         {remainingPaidDays > 0 ? ` (${remainingPaidDays} day${remainingPaidDays === 1 ? "" : "s"} left)` : ""}
                       </span>
                     </div>
-                    {remainingPaidDays > 0 ? (
+                    {currentPaidPeriodActive ? (
+                      <p className="text-xs text-amber-800 leading-relaxed">
+                        Your current paid access is preserved. A new subscription can be started after this date.
+                      </p>
+                    ) : autoRenewCanceled && remainingPaidDays > 0 ? (
+                      <p className="text-xs text-amber-800 leading-relaxed">
+                        Resuming auto-renew keeps your current access through this date. Your next payment remains scheduled for <strong>{formattedNextPaymentDate || "the Paystack billing date"}</strong>.
+                      </p>
+                    ) : remainingPaidDays > 0 ? (
                       <p className="text-xs text-amber-800 leading-relaxed">
                         <strong>Zero lost days:</strong> Renewing today automatically preserves your remaining days and stacks onto your balance, extending access to <strong>{projectedRenewalDate}</strong>.
                       </p>
@@ -469,14 +516,31 @@ export default function UpgradePlan() {
                       </p>
                     )}
                   </div>
-                  <Button
-                    className="w-full py-4 text-base font-bold bg-primary-500 hover:bg-primary-400 text-white shadow-[0_0_20px_rgba(14,165,233,0.3)] border-transparent"
-                    onClick={handleProUpgradeClick}
-                    isLoading={checkoutLoading}
-                    disabled={!paystackBillingAvailable}
-                  >
-                    Renew Professional Subscription
-                  </Button>
+                  {currentPaidPeriodActive ? (
+                    <Button
+                      className="w-full py-4 text-base font-bold bg-primary-500 text-white border-transparent"
+                      disabled
+                    >
+                      New subscription available after {formattedAccessThroughDate || "access ends"}
+                    </Button>
+                  ) : autoRenewCanceled ? (
+                    <Button
+                      className="w-full py-4 text-base font-bold bg-primary-500 hover:bg-primary-400 text-white shadow-[0_0_20px_rgba(14,165,233,0.3)] border-transparent"
+                      onClick={executeResumeAutoRenew}
+                      isLoading={resumeLoading}
+                    >
+                      Resume Professional Auto-Renewal
+                    </Button>
+                  ) : (
+                    <Button
+                      className="w-full py-4 text-base font-bold bg-primary-500 hover:bg-primary-400 text-white shadow-[0_0_20px_rgba(14,165,233,0.3)] border-transparent"
+                      onClick={handleProUpgradeClick}
+                      isLoading={checkoutLoading}
+                      disabled={!paystackBillingAvailable}
+                    >
+                      Renew Professional Subscription
+                    </Button>
+                  )}
                 </>
               ) : (
                 <>
@@ -616,11 +680,19 @@ export default function UpgradePlan() {
                       <div className="font-semibold flex items-center gap-2 text-amber-200">
                         <Sparkles size={16} className="text-amber-400 shrink-0" />
                         <span>
-                          Enterprise access active until {formattedRenewalDate || "the current period ends"}
+                          Enterprise access active until {formattedAccessThroughDate || "the current period ends"}
                           {remainingPaidDays > 0 ? ` (${remainingPaidDays} day${remainingPaidDays === 1 ? "" : "s"} left)` : ""}
                         </span>
                       </div>
-                      {remainingPaidDays > 0 ? (
+                      {currentPaidPeriodActive ? (
+                        <p className="text-xs text-amber-200/90 leading-relaxed">
+                          Your current paid access is preserved. A new subscription can be started after this date.
+                        </p>
+                      ) : autoRenewCanceled && remainingPaidDays > 0 ? (
+                        <p className="text-xs text-amber-200/90 leading-relaxed">
+                          Resuming auto-renew keeps your current access through this date. Your next payment remains scheduled for <strong>{formattedNextPaymentDate || "the Paystack billing date"}</strong>.
+                        </p>
+                      ) : remainingPaidDays > 0 ? (
                         <p className="text-xs text-amber-200/90 leading-relaxed">
                           <strong>Zero lost days:</strong> Renewing today automatically stacks onto your remaining days, extending access to <strong>{projectedRenewalDate}</strong>.
                         </p>
@@ -635,15 +707,22 @@ export default function UpgradePlan() {
                   )}
                 </div>
 
-                {currentPaidPeriodActive || autoRenewCanceled ? (
+                {currentPaidPeriodActive ? (
                   <Button
                     variant="outline"
                     className="mb-6 w-full border-white/20 bg-white/10 text-white hover:bg-white/15"
-                    onClick={handleEnterpriseUpgradeClick}
-                    isLoading={enterpriseCheckoutLoading}
-                    disabled={!paystackBillingAvailable}
+                    disabled
                   >
-                    Renew Enterprise Subscription
+                    New subscription available after {formattedAccessThroughDate || "access ends"}
+                  </Button>
+                ) : autoRenewCanceled ? (
+                  <Button
+                    variant="outline"
+                    className="mb-6 w-full border-white/20 bg-white/10 text-white hover:bg-white/15"
+                    onClick={executeResumeAutoRenew}
+                    isLoading={resumeLoading}
+                  >
+                    Resume Enterprise Auto-Renewal
                     <ArrowRight size={16} className="ml-2" />
                   </Button>
                 ) : (
