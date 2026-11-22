@@ -32,6 +32,7 @@ export default function UpgradePlan() {
   const [enterpriseCheckoutLoading, setEnterpriseCheckoutLoading] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [resumeLoading, setResumeLoading] = useState(false);
+  const [rescheduleLoading, setRescheduleLoading] = useState(false);
   const [billingInfo, setBillingInfo] = useState(null);
   const [toast, setToast] = useState(null);
   const [confirmConfig, setConfirmConfig] = useState(null);
@@ -106,6 +107,12 @@ export default function UpgradePlan() {
         day: "numeric",
       })
     : null;
+
+  const billingDateMismatch = Boolean(
+    paystackNextPaymentDate &&
+      subscriptionEnds &&
+      new Date(paystackNextPaymentDate) < new Date(subscriptionEnds),
+  );
 
   // Prices
   const proPrice = isAnnual ? "NGN 1,000,000" : "NGN 100,000";
@@ -255,6 +262,46 @@ export default function UpgradePlan() {
     }
   };
 
+  const executeRescheduleNextPayment = async () => {
+    try {
+      setRescheduleLoading(true);
+      const response = await api.post("/billing/paystack/reschedule", {
+        auditSource: "upgrade_plan",
+      });
+      const updatedClinic = response.data?.clinic || null;
+      if (updatedClinic) {
+        setBillingInfo(updatedClinic);
+        syncStoredUserClinic(updatedClinic);
+      }
+      setToast({
+        message:
+          response.data?.message ||
+          "The next Paystack payment has been rescheduled.",
+        type: "success",
+      });
+    } catch (error) {
+      setToast({
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "We could not reschedule the next payment.",
+        type: "error",
+      });
+    } finally {
+      setRescheduleLoading(false);
+    }
+  };
+
+  const handleRescheduleNextPayment = () => {
+    setConfirmConfig({
+      title: "Align Next Payment Date",
+      message: `Your clinic has access through ${formattedAccessThroughDate}, but Paystack is scheduled to charge on ${formattedNextPaymentDate}. We will replace that schedule with a first charge on ${formattedAccessThroughDate}. No payment will be taken today.`,
+      confirmText: `Schedule for ${formattedAccessThroughDate}`,
+      cancelText: "Keep Current Date",
+      onConfirm: executeRescheduleNextPayment,
+    });
+  };
+
   const cancelActivePlanBeforeSwitch = async () => {
     const response = await api.post(
       "/billing/paystack/cancel",
@@ -370,10 +417,10 @@ export default function UpgradePlan() {
         </h1>
         <p className="text-lg text-slate-500 max-w-2xl mx-auto">
           {currentPaidPeriodActive
-            ? `Your ${currentPlanLabel} plan has been cancelled. You still have access until the current paid period ends, but renewal requires a new checkout.`
+            ? `Your ${currentPlanLabel} plan has been cancelled. Your current paid access remains active until the date shown below.`
             : paidSubscriptionActive
               ? autoRenewCanceled
-                ? `Your ${currentPlanLabel} plan is canceled for auto-renewal. You still have full access until the current paid period ends.`
+                ? `Auto-renewal for your ${currentPlanLabel} plan is paused. Your current paid access remains active until the date shown below.`
                 : `You are currently subscribed to the ${currentPlanLabel} plan. You have full access to unlimited patients, automated reminders, and advanced analytics.`
             : !proAccessActive
               ? (clinic.paystackSubscriptionStatus
@@ -404,6 +451,25 @@ export default function UpgradePlan() {
                 ? `Auto-renew canceled - Access until: ${formattedAccessThroughDate || formattedNextPaymentDate || "current period end"}${remainingPaidDays > 0 ? ` (${remainingPaidDays} days remaining)` : ""}`
                 : `Subscription Active - Next payment: ${formattedNextPaymentDate || "not available"} · Access through: ${formattedAccessThroughDate || "not available"}`}
           </p>
+        )}
+
+        {billingDateMismatch && (
+          <div className="mt-4 mx-auto max-w-2xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p>
+              Paystack is scheduled to charge on {formattedNextPaymentDate}, but
+              your access continues through {formattedAccessThroughDate}.
+            </p>
+            {!autoRenewCanceled && !currentPaidPeriodActive && (
+              <Button
+                className="mt-3"
+                onClick={handleRescheduleNextPayment}
+                isLoading={rescheduleLoading}
+                disabled={!paystackBillingAvailable}
+              >
+                Schedule payment for {formattedAccessThroughDate}
+              </Button>
+            )}
+          </div>
         )}
 
         {!proAccessActive && !paidSubscriptionActive && (
@@ -498,7 +564,11 @@ export default function UpgradePlan() {
                         {remainingPaidDays > 0 ? ` (${remainingPaidDays} day${remainingPaidDays === 1 ? "" : "s"} left)` : ""}
                       </span>
                     </div>
-                    {currentPaidPeriodActive ? (
+                    {billingDateMismatch ? (
+                      <p className="text-xs text-amber-800 leading-relaxed">
+                        Schedule the next payment for {formattedAccessThroughDate} so it isn’t charged before your current access ends. No payment will be taken today.
+                      </p>
+                    ) : currentPaidPeriodActive ? (
                       <p className="text-xs text-amber-800 leading-relaxed">
                         Your current paid access is preserved. A new subscription can be started after this date.
                       </p>
@@ -516,7 +586,16 @@ export default function UpgradePlan() {
                       </p>
                     )}
                   </div>
-                  {currentPaidPeriodActive ? (
+                  {billingDateMismatch ? (
+                    <Button
+                      className="w-full py-4 text-base font-bold bg-primary-500 hover:bg-primary-400 text-white shadow-[0_0_20px_rgba(14,165,233,0.3)] border-transparent"
+                      onClick={handleRescheduleNextPayment}
+                      isLoading={rescheduleLoading}
+                      disabled={!paystackBillingAvailable}
+                    >
+                      Schedule Payment for {formattedAccessThroughDate}
+                    </Button>
+                  ) : currentPaidPeriodActive ? (
                     <Button
                       className="w-full py-4 text-base font-bold bg-primary-500 text-white border-transparent"
                       disabled
@@ -684,7 +763,11 @@ export default function UpgradePlan() {
                           {remainingPaidDays > 0 ? ` (${remainingPaidDays} day${remainingPaidDays === 1 ? "" : "s"} left)` : ""}
                         </span>
                       </div>
-                      {currentPaidPeriodActive ? (
+                      {billingDateMismatch ? (
+                        <p className="text-xs text-amber-200/90 leading-relaxed">
+                          Schedule the next payment for {formattedAccessThroughDate} so it isn’t charged before your current access ends. No payment will be taken today.
+                        </p>
+                      ) : currentPaidPeriodActive ? (
                         <p className="text-xs text-amber-200/90 leading-relaxed">
                           Your current paid access is preserved. A new subscription can be started after this date.
                         </p>
@@ -707,7 +790,18 @@ export default function UpgradePlan() {
                   )}
                 </div>
 
-                {currentPaidPeriodActive ? (
+                {billingDateMismatch ? (
+                  <Button
+                    variant="outline"
+                    className="mb-6 w-full border-white/20 bg-white/10 text-white hover:bg-white/15"
+                    onClick={handleRescheduleNextPayment}
+                    isLoading={rescheduleLoading}
+                    disabled={!paystackBillingAvailable}
+                  >
+                    Schedule Payment for {formattedAccessThroughDate}
+                    <ArrowRight size={16} className="ml-2" />
+                  </Button>
+                ) : currentPaidPeriodActive ? (
                   <Button
                     variant="outline"
                     className="mb-6 w-full border-white/20 bg-white/10 text-white hover:bg-white/15"
