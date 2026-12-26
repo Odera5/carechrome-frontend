@@ -5,6 +5,12 @@ import api from "../services/api";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 
+const toDateInputValue = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+const toTimeInputValue = (date) =>
+  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+
 const actionMeta = {
   confirm: {
     title: "Confirm appointment",
@@ -22,6 +28,7 @@ export default function AppointmentResponse() {
   const [params] = useSearchParams();
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
+  const [submitError, setSubmitError] = useState("");
   const [form, setForm] = useState({
     preferredDate: "",
     preferredTime: "",
@@ -31,15 +38,38 @@ export default function AppointmentResponse() {
   const token = params.get("token") || "";
   const action = params.get("action") || "confirm";
   const isRescheduleAction = action === "reschedule";
+  const now = new Date();
+  const today = toDateInputValue(now);
+  const nextMinute = new Date(now);
+  nextMinute.setSeconds(0, 0);
+  nextMinute.setMinutes(nextMinute.getMinutes() + 1);
+  const minimumDate = toDateInputValue(nextMinute);
+  const selectedDateTime =
+    form.preferredDate && form.preferredTime
+      ? new Date(`${form.preferredDate}T${form.preferredTime}:00`)
+      : null;
+  const isSelectedDateTimeFuture = Boolean(
+    selectedDateTime &&
+      !Number.isNaN(selectedDateTime.getTime()) &&
+      selectedDateTime > now,
+  );
   const isRescheduleReady = Boolean(
-    form.preferredDate.trim() && form.preferredTime.trim(),
+    form.preferredDate.trim() &&
+      form.preferredTime.trim() &&
+      isSelectedDateTimeFuture,
   );
   const meta = useMemo(() => actionMeta[action] || actionMeta.confirm, [action]);
   const Icon = meta.icon;
 
   const submitResponse = async () => {
+    if (isRescheduleAction && !isRescheduleReady) {
+      setSubmitError("Please choose a future date and time.");
+      return;
+    }
+
     try {
       setSubmitting(true);
+      setSubmitError("");
       const payload = {
         token,
         action,
@@ -61,12 +91,10 @@ export default function AppointmentResponse() {
             : "Reschedule request received successfully."),
       });
     } catch (error) {
-      setResult({
-        type: "error",
-        message:
-          error.response?.data?.message ||
+      setSubmitError(
+        error.response?.data?.message ||
           "We could not process this appointment response.",
-      });
+      );
     } finally {
       setSubmitting(false);
     }
@@ -74,6 +102,7 @@ export default function AppointmentResponse() {
 
   const handleFormChange = (event) => {
     const { name, value } = event.target;
+    setSubmitError("");
     setForm((current) => ({
       ...current,
       [name]: value,
@@ -125,6 +154,16 @@ export default function AppointmentResponse() {
                 : "Use the button below to tell the clinic that you will attend this appointment."}
             </p>
 
+            {submitError && (
+              <div
+                role="alert"
+                className="mb-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+              >
+                <AlertCircle size={18} className="mt-0.5 shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
             {!token ? (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
                 This response link is missing its token and cannot be used.
@@ -137,7 +176,7 @@ export default function AppointmentResponse() {
                   label="Preferred new date"
                   value={form.preferredDate}
                   onChange={handleFormChange}
-                  min={new Date().toISOString().split("T")[0]}
+                  min={minimumDate}
                   required
                 />
                 <Input
@@ -146,8 +185,20 @@ export default function AppointmentResponse() {
                   label="Preferred new time"
                   value={form.preferredTime}
                   onChange={handleFormChange}
+                  min={
+                    form.preferredDate === today
+                      ? toTimeInputValue(nextMinute)
+                      : undefined
+                  }
                   required
                 />
+                {form.preferredDate &&
+                  form.preferredTime &&
+                  !isSelectedDateTimeFuture && (
+                    <p className="-mt-3 text-sm text-rose-600" role="alert">
+                      Choose a future date and time.
+                    </p>
+                  )}
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">
                     Note for the clinic (optional)

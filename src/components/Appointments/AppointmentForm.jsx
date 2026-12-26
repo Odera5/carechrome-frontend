@@ -165,8 +165,13 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
       }
 
       if (patientMode === "new") {
-        if (!newPatient.name.trim() || !newPatient.age) {
-          setToast({ show: true, message: "New patient name and age are required", type: "error" });
+        if (!newPatient.name.trim()) {
+          setToast({ show: true, message: "New patient name is required", type: "error" });
+          setLoading(false); return;
+        }
+        const age = Number(newPatient.age);
+        if (!newPatient.age || !Number.isInteger(age) || age < 1 || age > 120) {
+          setToast({ show: true, message: "Patient age must be a whole number between 1 and 120", type: "error" });
           setLoading(false); return;
         }
         const phoneError = getPhoneNumberError(newPatient.phone, phoneRegion);
@@ -269,7 +274,7 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
               ) : (
                 <>
                   <Input label="New Patient's Full Name" name="name" icon={User} value={newPatient.name} onChange={handleNewPatientChange} required={patientMode === "new"} />
-                  <Input label="Age" name="age" type="number" icon={Calendar} value={newPatient.age} onChange={handleNewPatientChange} required={patientMode === "new"} min="0" />
+                  <Input label="Age" name="age" type="number" icon={Calendar} value={newPatient.age} onChange={handleNewPatientChange} required={patientMode === "new"} min="1" max="120" step="1" />
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium text-slate-700">Gender</label>
                     <div className="relative">
