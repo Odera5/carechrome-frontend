@@ -17,6 +17,12 @@ import {
   isValidEmailAddress,
   normalizePhoneNumber,
 } from "../utils/contactValidation";
+import { getLatestAllowedDateOfBirth } from "../utils/dateOfBirth";
+
+const getTodayDateInputValue = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+};
 
 const emptyPatientForm = {
   firstName: "",
@@ -60,7 +66,8 @@ export default function RegisterPatient() {
     const dobValue = e.target.value;
     let computedAge = "";
     if (dobValue) {
-      const birthDate = new Date(dobValue);
+      const [year, month, day] = dobValue.split("-").map(Number);
+      const birthDate = new Date(year, month - 1, day);
       const today = new Date();
       let ageDiff = today.getFullYear() - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
@@ -81,6 +88,8 @@ export default function RegisterPatient() {
 
     const fullName = `${form.firstName?.trim() || ""} ${form.lastName?.trim() || ""} ${form.otherName?.trim() || ""}`.trim();
     if (!form.firstName?.trim() || !form.lastName?.trim()) return showToast("First and Last name are required.", "error");
+    if (!form.dateOfBirth) return showToast("Date of birth is required.", "error");
+    if (form.dateOfBirth > getTodayDateInputValue()) return showToast("Date of birth cannot be in the future.", "error");
     if (!form.age || Number(form.age) <= 0) return showToast("Age must be greater than 0.", "error");
     const phoneError = getPhoneNumberError(form.phone, phoneRegion);
     if (phoneError) return showToast(phoneError, "error");
@@ -248,6 +257,7 @@ export default function RegisterPatient() {
                     icon={Calendar}
                     value={form.dateOfBirth || ""}
                     onChange={handleDateOfBirthChange}
+                    max={getLatestAllowedDateOfBirth()}
                     disabled={loading}
                     required
                   />

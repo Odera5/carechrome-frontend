@@ -23,6 +23,7 @@ import {
   getPhoneNumberError,
   normalizePhoneNumber,
 } from "../utils/contactValidation";
+import { getLatestAllowedDateOfBirth } from "../utils/dateOfBirth";
 
 const RECORDS_PER_PAGE = 10;
 
@@ -287,7 +288,8 @@ export default function PatientRecord() {
     const dobValue = e.target.value;
     let computedAge = "";
     if (dobValue) {
-      const birthDate = new Date(dobValue);
+      const [year, month, day] = dobValue.split("-").map(Number);
+      const birthDate = new Date(year, month - 1, day);
       const today = new Date();
       let ageDiff = today.getFullYear() - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
@@ -522,7 +524,7 @@ export default function PatientRecord() {
             <div className="grid gap-6 sm:grid-cols-2 bg-slate-50 p-6 rounded-2xl border border-slate-100">
               <Input label="Patient Name *" name="name" value={patientForm.name} onChange={handlePatientFormChange} disabled={patientSaveLoading} className="bg-white" required />
               <div className="space-y-1.5 focus-within:text-primary-600"><label className="text-sm font-semibold text-slate-700 leading-none">Patient UID <span className="opacity-50">(Auto)</span></label><input type="text" value={patientForm.cardNumber} disabled className="w-full rounded-xl border border-slate-200 p-3 bg-slate-100 text-slate-500 text-sm font-mono h-[46px]" /></div>
-              <Input label="Date of Birth *" name="dateOfBirth" type="date" value={patientForm.dateOfBirth || ""} onChange={handleDateOfBirthChange} disabled={patientSaveLoading} className="bg-white" required />
+              <Input label="Date of Birth *" name="dateOfBirth" type="date" value={patientForm.dateOfBirth || ""} onChange={handleDateOfBirthChange} max={getLatestAllowedDateOfBirth()} disabled={patientSaveLoading} className="bg-white" required />
               <Input label="Age (Auto-calculated)" name="age" type="number" value={patientForm.age} disabled={true} className="bg-slate-100 text-slate-500 h-[46px]" required />
               <div className="space-y-1.5 focus-within:text-primary-600"><label className="text-sm font-semibold text-slate-700 leading-none">Sex</label><select name="gender" value={patientForm.gender} onChange={handlePatientFormChange} disabled={patientSaveLoading} className="w-full rounded-xl border border-slate-200 p-3 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm h-[46px] capitalize"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
               <Input label="Occupation" name="occupation" value={patientForm.occupation || ""} onChange={handlePatientFormChange} disabled={patientSaveLoading} className="bg-white" />

@@ -13,6 +13,7 @@ import {
   isValidEmailAddress,
   normalizePhoneNumber,
 } from "../utils/contactValidation";
+import { getLatestAllowedDateOfBirth } from "../utils/dateOfBirth";
 import carechromeLogo from "../assets/CareChrome-white.webp";
 
 const isSubmissionKey = (value) =>
@@ -223,7 +224,8 @@ export default function PatientIntakeForm() {
     const dobValue = e.target.value;
     let computedAge = "";
     if (dobValue) {
-      const birthDate = new Date(dobValue);
+      const [year, month, day] = dobValue.split("-").map(Number);
+      const birthDate = new Date(year, month - 1, day);
       const today = new Date();
       let ageDiff = today.getFullYear() - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
@@ -255,7 +257,7 @@ export default function PatientIntakeForm() {
     });
   };
 
-  const getMinDate = () => {
+  const getTodayDateInputValue = () => {
     const today = new Date();
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, "0");
@@ -275,7 +277,11 @@ export default function PatientIntakeForm() {
     if (currentStep === 1) {
       const ageNum = parseInt(form.age, 10);
       const isAgeValid = !isNaN(ageNum) && ageNum >= 1 && ageNum <= 120;
-      return form.firstName.trim() !== "" && form.lastName.trim() !== "" && form.dateOfBirth.trim() !== "" && isAgeValid;
+      return form.firstName.trim() !== "" &&
+        form.lastName.trim() !== "" &&
+        form.dateOfBirth.trim() !== "" &&
+        form.dateOfBirth <= getTodayDateInputValue() &&
+        isAgeValid;
     }
     if (currentStep === 2) {
       const isPhoneValid = form.phone.trim() !== "" && !formErrors.phone && !getPhoneNumberError(form.phone, phoneRegion);
@@ -299,6 +305,16 @@ export default function PatientIntakeForm() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    if (!form.dateOfBirth) {
+      setError("Date of birth is required.");
+      setSubmitting(false);
+      return;
+    }
+    if (form.dateOfBirth > getTodayDateInputValue()) {
+      setError("Date of birth cannot be in the future.");
+      setSubmitting(false);
+      return;
+    }
     const age = Number(form.age);
     if (!Number.isInteger(age) || age < 1 || age > 120) {
       setError("Patient age must be between 1 and 120 years.");
@@ -451,7 +467,7 @@ export default function PatientIntakeForm() {
                              <Input label="Other Name" name="otherName" value={form.otherName} onChange={handleChange} placeholder="Optional" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
                            </div>
                            <Input label="Occupation" name="occupation" value={form.occupation} onChange={handleChange} placeholder="Optional" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
-                           <Input label="Date of Birth *" name="dateOfBirth" type="date" value={form.dateOfBirth} onChange={handleDateOfBirthChange} required className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
+                           <Input label="Date of Birth *" name="dateOfBirth" type="date" value={form.dateOfBirth} onChange={handleDateOfBirthChange} max={getLatestAllowedDateOfBirth()} required className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
                            <Input label="Age (Auto-calculated)" name="age" type="number" value={form.age} placeholder="Auto-calculated" disabled={true} required min="1" max="120" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
                            {form.age === "0" && <p className="mt-1 text-sm text-red-600">Patient must be at least 1 year old.</p>}
                            <div className="space-y-1.5">
@@ -533,7 +549,7 @@ export default function PatientIntakeForm() {
                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                               <div className="space-y-1.5">
                                  <label className="text-sm font-semibold text-slate-700 flex items-center gap-2"><Calendar size={16} /> Preferred Date</label>
-                                 <input type="date" name="preferredDate" value={form.preferredDate} onChange={handleChange} min={getMinDate()} className="w-full h-14 rounded-xl border border-slate-200 px-4 bg-white text-slate-900 text-lg focus:outline-none focus:ring-2 focus:ring-primary-500 transition-shadow" />
+                                 <input type="date" name="preferredDate" value={form.preferredDate} onChange={handleChange} min={getTodayDateInputValue()} className="w-full h-14 rounded-xl border border-slate-200 px-4 bg-white text-slate-900 text-lg focus:outline-none focus:ring-2 focus:ring-primary-500 transition-shadow" />
                               </div>
                               <div className="space-y-1.5">
                                  <label className="text-sm font-semibold text-slate-700 flex items-center gap-2"><Clock size={16} /> Preferred Time</label>
