@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Calendar as CalendarIcon, Clock, User, FileText, CheckCircle, Trash2, Edit2, Plus, AlertCircle, Bell, RefreshCcw } from "lucide-react";
+import { Calendar as CalendarIcon, Clock, User, Phone, FileText, CheckCircle, Trash2, Edit2, Plus, AlertCircle, Bell, RefreshCcw } from "lucide-react";
 import api from "../../services/api";
 import {
   getDashboardSummary,
@@ -403,6 +403,15 @@ export default function AppointmentSchedule({ patientId = null }) {
                           {apt.patientId?.name || "Unknown Patient"}
                         </h3>
                         <p className="text-xs font-semibold text-primary-600 mt-1 uppercase tracking-wider">{getTypeLabel(apt.appointmentType)}</p>
+                        {apt.patientId?.phone && (
+                          <a
+                            href={`tel:${apt.patientId.phone}`}
+                            className="mt-2 inline-flex items-center gap-2 text-sm text-slate-600 hover:text-primary-700"
+                          >
+                            <Phone size={14} className="shrink-0 text-slate-400" />
+                            <span>{apt.patientId.phone}</span>
+                          </a>
+                        )}
                         {getReminderMeta(apt) && (
                           <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${getReminderMeta(apt).className}`}>
                             <Bell size={12} />
