@@ -279,7 +279,10 @@ export default function PatientIntakeForm() {
     }
     if (currentStep === 2) {
       const isPhoneValid = form.phone.trim() !== "" && !formErrors.phone && !getPhoneNumberError(form.phone, phoneRegion);
-      const isEmailValid = !formErrors.email && (form.email.trim() === "" || isValidEmailAddress(form.email));
+      const isEmailValid =
+        form.email.trim() !== "" &&
+        !formErrors.email &&
+        isValidEmailAddress(form.email);
       const isAddressValid = form.address.trim() !== "";
       return isPhoneValid && isEmailValid && isAddressValid;
     }
@@ -305,6 +308,16 @@ export default function PatientIntakeForm() {
     const phoneError = getPhoneNumberError(form.phone, phoneRegion);
     if (phoneError) {
       setError(phoneError);
+      setSubmitting(false);
+      return;
+    }
+    if (!form.email.trim()) {
+      setError("Email address is required.");
+      setSubmitting(false);
+      return;
+    }
+    if (!isValidEmailAddress(form.email)) {
+      setError("Enter a valid email address.");
       setSubmitting(false);
       return;
     }
@@ -478,9 +491,10 @@ export default function PatientIntakeForm() {
                              region={phoneRegion}
                              required
                              error={formErrors.phone}
-                             className="bg-slate-50 h-14 text-lg"
+                             heightClassName="h-14"
+                             className="bg-slate-50 text-lg"
                            />
-                           <Input label="Email Address" name="email" type="email" value={form.email} onChange={handleChange} error={formErrors.email} placeholder="Optional" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
+                           <Input label="Email Address" name="email" type="email" value={form.email} onChange={handleChange} error={formErrors.email} placeholder="name@example.com" required maxLength={254} autoComplete="email" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
                            <div className="md:col-span-2 space-y-1.5">
                               <label className="text-sm font-semibold text-slate-700 block">Home Address <span className="text-red-600" aria-hidden="true">*</span></label>
                               <textarea name="address" value={form.address} onChange={handleChange} required rows="3" placeholder="Residential address" className="w-full rounded-xl border border-slate-200 p-4 bg-slate-50 text-slate-900 text-lg focus:outline-none focus:ring-2 focus:ring-primary-500 transition-shadow resize-none"></textarea>
