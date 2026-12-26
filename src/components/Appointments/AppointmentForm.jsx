@@ -43,10 +43,12 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
           patientId: patientId || "", appointmentDate: "", timeSlot: "",
           appointmentType: "checkup", duration: 30, notes: "", dentistId: "", reminderEnabled: hasProReminderAccess,
         },
+    { enabled: !appointment },
   );
   const [patientMode, setPatientMode, clearPatientModeDraft] = usePersistentState(
     `${draftStorageKey}:mode`,
     "existing",
+    { enabled: !appointment },
   );
   const [newPatient, setNewPatient, clearNewPatientDraft] = usePersistentState(
     `${draftStorageKey}:patient`,
@@ -59,6 +61,7 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
       email: "",
       address: "",
     },
+    { enabled: !appointment },
   );
   const phoneRegion =
     getPhoneRegion(newPatient.phoneRegion) || defaultPhoneRegion;
@@ -125,7 +128,8 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
   const formatSelectedDateLabel = (value) => {
     if (!value) return "selected date";
 
-    const parsedDate = new Date(value);
+    const [year, month, day] = value.split("-").map(Number);
+    const parsedDate = new Date(year, month - 1, day);
     if (Number.isNaN(parsedDate.getTime())) {
       return "selected date";
     }
@@ -205,7 +209,11 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
       const payload = {
         ...formData,
         patientId: resolvedPatientId,
-        dentistId: dentistAssignmentEnabled ? formData.dentistId : "",
+        dentistId: dentistAssignmentEnabled
+          ? formData.dentistId
+          : appointment
+            ? getEntityId(appointment.dentistId)
+            : "",
         reminderEnabled: hasProReminderAccess ? Boolean(formData.reminderEnabled) : false,
       };
       

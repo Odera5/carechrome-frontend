@@ -16,6 +16,17 @@ import ConfirmModal from "../ui/ConfirmModal";
 import usePersistentState from "../../hooks/usePersistentState";
 import { getStoredUserObject } from "../../utils/authStorage";
 
+const parseAppointmentCalendarDate = (value) => {
+  const [year, month, day] = String(value || "")
+    .split("T")[0]
+    .split("-")
+    .map(Number);
+
+  return year && month && day
+    ? new Date(year, month - 1, day)
+    : new Date(value);
+};
+
 export default function AppointmentSchedule({ patientId = null }) {
   const APPOINTMENTS_PER_PAGE = 24;
   const storedUser = getStoredUserObject() || {};
@@ -438,7 +449,7 @@ export default function AppointmentSchedule({ patientId = null }) {
                       <div className="space-y-2 mt-auto">
                         <div className="flex items-center text-sm text-slate-600 font-medium">
                           <CalendarIcon size={16} className="mr-3 text-slate-400 shrink-0" />
-                          {new Date(apt.appointmentDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                          {parseAppointmentCalendarDate(apt.appointmentDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                       </div>
                       <div className="flex items-center text-sm text-slate-600">
                         <Clock size={16} className="mr-3 text-slate-400 shrink-0" />
