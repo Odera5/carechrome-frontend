@@ -398,31 +398,37 @@ export default function AppointmentSchedule({ patientId = null }) {
                     <div className={`absolute top-0 left-0 w-1.5 h-full ${getStatusStyle(apt.status).split(' ')[0]}`} />
                     <CardContent className="p-5 pl-7 pt-5 flex flex-col h-full gap-4">
                     <div className="flex justify-between items-start gap-2">
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-slate-900 text-lg leading-tight break-words">
+                      <div className="min-w-0 min-h-[10rem] flex-1 flex flex-col">
+                        <h3 className="line-clamp-2 font-bold text-slate-900 text-lg leading-tight break-words">
                           {apt.patientId?.name || "Unknown Patient"}
                         </h3>
                         <p className="text-xs font-semibold text-primary-600 mt-1 uppercase tracking-wider">{getTypeLabel(apt.appointmentType)}</p>
                         {apt.patientId?.phone && (
                           <a
                             href={`tel:${apt.patientId.phone}`}
-                            className="mt-2 inline-flex items-center gap-2 text-sm text-slate-600 hover:text-primary-700"
+                            className="mt-2 inline-flex items-center gap-2 whitespace-nowrap text-sm text-slate-600 hover:text-primary-700"
                           >
                             <Phone size={14} className="shrink-0 text-slate-400" />
                             <span>{apt.patientId.phone}</span>
                           </a>
                         )}
-                        {getReminderMeta(apt) && (
-                          <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${getReminderMeta(apt).className}`}>
-                            <Bell size={12} />
-                            {getReminderMeta(apt).label}
-                          </span>
-                        )}
-                        {(apt.reminderEnabled || apt.patientConfirmationStatus !== "pending") && (
-                          <span className={`mt-2 ml-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${getConfirmationMeta(apt).className}`}>
-                            {getConfirmationMeta(apt).label}
-                          </span>
-                        )}
+                        <div className="mt-auto space-y-1 pt-2">
+                          <div className="h-6">
+                            {getReminderMeta(apt) && (
+                              <span className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-bold uppercase tracking-wider ${getReminderMeta(apt).className}`}>
+                                <Bell size={12} />
+                                {getReminderMeta(apt).label}
+                              </span>
+                            )}
+                          </div>
+                          <div className="h-6">
+                            {(apt.reminderEnabled || apt.patientConfirmationStatus !== "pending") && (
+                              <span className={`inline-flex h-6 items-center rounded-full border px-2.5 text-[10px] font-bold uppercase tracking-wider ${getConfirmationMeta(apt).className}`}>
+                                {getConfirmationMeta(apt).label}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                       <span className={`shrink-0 mr-1 text-[10px] font-bold px-2 py-1 rounded-full border uppercase tracking-wider ${getStatusStyle(apt.status)}`}>
                         {apt.status}
