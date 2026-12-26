@@ -1,5 +1,11 @@
-import { parsePhoneNumberFromString } from "libphonenumber-js";
+import {
+  getCountries,
+  getCountryCallingCode,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js";
 import { COUNTRIES } from "../constants/countries.js";
+
+const supportedRegions = new Set(getCountries());
 
 const regionFromFlag = (flag) => {
   // Country flag emoji encode the two-letter region used by libphonenumber-js.
@@ -13,14 +19,37 @@ const regionFromFlag = (flag) => {
     .join("");
 };
 
+export const PHONE_COUNTRY_OPTIONS = COUNTRIES.flatMap((country) => {
+  const region = regionFromFlag(country.flag);
+  if (!supportedRegions.has(region)) return [];
+
+  return [
+    {
+      ...country,
+      region,
+      callingCode: getCountryCallingCode(region),
+    },
+  ];
+});
+
 export function getPhoneRegion(country) {
   const value = String(country || "").trim();
-  if (/^[a-z]{2}$/i.test(value)) return value.toUpperCase();
+  if (/^[a-z]{2}$/i.test(value)) {
+    const region = value.toUpperCase();
+    return supportedRegions.has(region) ? region : "";
+  }
 
-  const selectedCountry = COUNTRIES.find(
+  const selectedCountry = PHONE_COUNTRY_OPTIONS.find(
     (item) => item.name.toLowerCase() === value.toLowerCase(),
   );
-  return regionFromFlag(selectedCountry?.flag);
+  return selectedCountry?.region || "";
+}
+
+export function getPhoneCallingCode(region) {
+  return (
+    PHONE_COUNTRY_OPTIONS.find((country) => country.region === region)
+      ?.callingCode || ""
+  );
 }
 
 const parseValidPhoneNumber = (value, defaultCountry) => {
@@ -43,6 +72,10 @@ export function getPhoneNumberError(value, defaultCountry) {
 
 export function normalizePhoneNumber(value, defaultCountry) {
   return parseValidPhoneNumber(value, defaultCountry)?.number || "";
+}
+
+export function getNationalPhoneNumber(value, defaultCountry) {
+  return parseValidPhoneNumber(value, defaultCountry)?.nationalNumber || "";
 }
 
 export function isValidEmailAddress(value) {

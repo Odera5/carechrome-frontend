@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle, AlertCircle, Building, HeartPulse, ChevronRight, ChevronLeft, Calendar, Clock } from "lucide-react";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import PhoneNumberInput from "../components/ui/PhoneNumberInput";
 import api from "../services/api";
 import { resolveAssetUrl } from "../utils/assetUrl";
 import {
@@ -63,7 +64,9 @@ export default function PatientIntakeForm() {
     phone: "",
     email: ""
   });
-  const phoneRegion = getPhoneRegion(clinic?.country);
+  const [selectedPhoneRegion, setSelectedPhoneRegion] = useState("");
+  const phoneRegion =
+    getPhoneRegion(selectedPhoneRegion) || getPhoneRegion(clinic?.country);
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get("submissionId") === submissionKey) {
@@ -216,11 +219,6 @@ export default function PatientIntakeForm() {
       }
     }
   };
-  const handlePhoneBlur = () => {
-    const phone = normalizePhoneNumber(form.phone, phoneRegion);
-    if (phone) setForm((current) => ({ ...current, phone }));
-  };
-
   const handleDateOfBirthChange = (e) => {
     const dobValue = e.target.value;
     let computedAge = "";
@@ -456,7 +454,25 @@ export default function PatientIntakeForm() {
                            <p className="text-slate-500 text-sm mt-1">How can we reach you?</p>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                           <Input label="Mobile Phone *" name="phone" type="tel" value={form.phone} onChange={handleChange} onBlur={handlePhoneBlur} required error={formErrors.phone} placeholder={phoneRegion === "NG" ? "+234 803 123 4567" : "Local or international number"} inputMode="tel" pattern="[0-9+(). -]+" maxLength={25} title="Enter a valid phone number. Local numbers are converted using the clinic's country." autoComplete="tel" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
+                           <PhoneNumberInput
+                             label="Mobile Phone"
+                             name="phone"
+                             value={form.phone}
+                             onChange={handleChange}
+                             onCountryChange={(region) => {
+                               setSelectedPhoneRegion(region);
+                               setFormErrors((current) => ({
+                                 ...current,
+                                 phone: form.phone.trim()
+                                   ? getPhoneNumberError(form.phone, region)
+                                   : "",
+                               }));
+                             }}
+                             region={phoneRegion}
+                             required
+                             error={formErrors.phone}
+                             className="bg-slate-50 h-14 text-lg"
+                           />
                            <Input label="Email Address" name="email" type="email" value={form.email} onChange={handleChange} error={formErrors.email} placeholder="Optional" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
                            <div className="md:col-span-2 space-y-1.5">
                               <label className="text-sm font-semibold text-slate-700 block">Home Address <span className="text-red-600" aria-hidden="true">*</span></label>

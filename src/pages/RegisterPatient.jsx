@@ -5,6 +5,7 @@ import { User, Calendar, Mail, MapPin, Phone, Hash, Info, UserPlus, ArrowRight }
 import api from "../services/api";
 import Toast from "../components/Toast";
 import Input from "../components/ui/Input";
+import PhoneNumberInput from "../components/ui/PhoneNumberInput";
 import Button from "../components/ui/Button";
 import { Card, CardContent } from "../components/ui/Card";
 import usePersistentState from "../hooks/usePersistentState";
@@ -27,6 +28,7 @@ const emptyPatientForm = {
   email: "",
   gender: "other",
   phone: "",
+  phoneRegion: "",
   address: "",
   nextOfKinName: "",
   nextOfKinPhone: "",
@@ -47,16 +49,13 @@ export default function RegisterPatient() {
 
   const storedUser = getStoredUserObject() || {};
   const clinic = storedUser?.clinic || {};
-  const phoneRegion = getPhoneRegion(clinic.country);
+  const defaultPhoneRegion = getPhoneRegion(clinic.country);
+  const phoneRegion =
+    getPhoneRegion(form.phoneRegion) || defaultPhoneRegion;
   const trialing = isTrialingClinic(clinic);
   const remainingTrialDays = getTrialDaysRemaining(clinic);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-  const handlePhoneBlur = () => {
-    const phone = normalizePhoneNumber(form.phone, phoneRegion);
-    if (phone) setForm((prev) => ({ ...prev, phone }));
-  };
-
   const handleDateOfBirthChange = (e) => {
     const dobValue = e.target.value;
     let computedAge = "";
@@ -279,22 +278,18 @@ export default function RegisterPatient() {
                 </div>
 
                 <div className="grid gap-5 md:grid-cols-2">
-                  <Input
-                    label="Phone Number *"
+                  <PhoneNumberInput
+                    label="Phone Number"
                     name="phone"
-                    type="tel"
                     icon={Phone}
                     value={form.phone}
                     onChange={handleChange}
-                    onBlur={handlePhoneBlur}
-                    placeholder={phoneRegion === "NG" ? "+234 803 123 4567" : "Local or international number"}
+                    onCountryChange={(region) =>
+                      setForm((prev) => ({ ...prev, phoneRegion: region }))
+                    }
+                    region={phoneRegion}
                     disabled={loading}
                     required
-                    inputMode="tel"
-                    pattern="[0-9+(). -]+"
-                    maxLength={25}
-                    title="Enter a valid phone number. Local numbers are converted using the clinic's country."
-                    autoComplete="tel"
                   />
 
                   <Input

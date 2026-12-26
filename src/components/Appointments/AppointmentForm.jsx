@@ -5,6 +5,7 @@ import api from "../../services/api";
 import Toast from "../Toast";
 import { getEntityId } from "../../utils/entityId";
 import Input from "../ui/Input";
+import PhoneNumberInput from "../ui/PhoneNumberInput";
 import Button from "../ui/Button";
 import { Card, CardContent } from "../ui/Card";
 import usePersistentState from "../../hooks/usePersistentState";
@@ -23,7 +24,7 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
   const navigate = useNavigate();
   const storedUser = getStoredUserObject() || {};
   const clinic = storedUser?.clinic || {};
-  const phoneRegion = getPhoneRegion(clinic.country);
+  const defaultPhoneRegion = getPhoneRegion(clinic.country);
   const hasProReminderAccess = hasActiveProAccess(clinic);
   const [formData, setFormData, clearFormDraft] = usePersistentState(
     `${draftStorageKey}:form`,
@@ -49,8 +50,18 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
   );
   const [newPatient, setNewPatient, clearNewPatientDraft] = usePersistentState(
     `${draftStorageKey}:patient`,
-    { name: "", age: "", gender: "other", phone: "", email: "", address: "" },
+    {
+      name: "",
+      age: "",
+      gender: "other",
+      phone: "",
+      phoneRegion: defaultPhoneRegion,
+      email: "",
+      address: "",
+    },
   );
+  const phoneRegion =
+    getPhoneRegion(newPatient.phoneRegion) || defaultPhoneRegion;
   const [availableSlots, setAvailableSlots] = useState([]);
   const [loading, setLoading] = useState(false);
   const [slotLoading, setSlotLoading] = useState(false);
@@ -110,10 +121,6 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
 
   const handleChange = (e) => setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   const handleNewPatientChange = (e) => setNewPatient((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  const handleNewPatientPhoneBlur = () => {
-    const phone = normalizePhoneNumber(newPatient.phone, phoneRegion);
-    if (phone) setNewPatient((prev) => ({ ...prev, phone }));
-  };
 
   const formatSelectedDateLabel = (value) => {
     if (!value) return "selected date";
@@ -180,8 +187,9 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
           setLoading(false); return;
         }
         const patientResponse = await api.post("/patients", {
-          ...newPatient,
           name: newPatient.name.trim(),
+          age: newPatient.age,
+          gender: newPatient.gender,
           phone: normalizePhoneNumber(newPatient.phone, phoneRegion),
           email: newPatient.email.trim(),
           address: newPatient.address.trim(),
@@ -271,7 +279,18 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
                       </select>
                     </div>
                   </div>
-                  <Input label="Phone" name="phone" type="tel" icon={Phone} value={newPatient.phone} onChange={handleNewPatientChange} onBlur={handleNewPatientPhoneBlur} placeholder={phoneRegion === "NG" ? "+234 803 123 4567" : "Local or international number"} required={patientMode === "new"} inputMode="tel" pattern="[0-9+(). -]+" maxLength={25} title="Enter a valid phone number. Local numbers are converted using the clinic's country." autoComplete="tel" />
+                  <PhoneNumberInput
+                    label="Phone"
+                    name="phone"
+                    icon={Phone}
+                    value={newPatient.phone}
+                    onChange={handleNewPatientChange}
+                    onCountryChange={(region) =>
+                      setNewPatient((prev) => ({ ...prev, phoneRegion: region }))
+                    }
+                    region={phoneRegion}
+                    required={patientMode === "new"}
+                  />
                   <Input label="Email" name="email" type="email" icon={Mail} value={newPatient.email} onChange={handleNewPatientChange} required={patientMode === "new"} maxLength={254} autoComplete="email" />
                   <Input label="Address" name="address" icon={MapPin} value={newPatient.address} onChange={handleNewPatientChange} required={patientMode === "new"} maxLength={500} autoComplete="street-address" />
                 </>
