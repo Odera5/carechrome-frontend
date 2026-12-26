@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, CalendarClock, RefreshCcw, AlertCircle, MessageSquareMore } from "lucide-react";
 import api from "../services/api";
@@ -7,9 +7,6 @@ import Input from "../components/ui/Input";
 
 const toDateInputValue = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-const toTimeInputValue = (date) =>
-  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
 const actionMeta = {
   confirm: {
@@ -29,6 +26,9 @@ export default function AppointmentResponse() {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
   const [submitError, setSubmitError] = useState("");
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState("");
   const [form, setForm] = useState({
     preferredDate: "",
     preferredTime: "",
@@ -38,32 +38,60 @@ export default function AppointmentResponse() {
   const token = params.get("token") || "";
   const action = params.get("action") || "confirm";
   const isRescheduleAction = action === "reschedule";
-  const now = new Date();
-  const today = toDateInputValue(now);
-  const nextMinute = new Date(now);
-  nextMinute.setSeconds(0, 0);
-  nextMinute.setMinutes(nextMinute.getMinutes() + 1);
-  const minimumDate = toDateInputValue(nextMinute);
-  const selectedDateTime =
-    form.preferredDate && form.preferredTime
-      ? new Date(`${form.preferredDate}T${form.preferredTime}:00`)
-      : null;
-  const isSelectedDateTimeFuture = Boolean(
-    selectedDateTime &&
-      !Number.isNaN(selectedDateTime.getTime()) &&
-      selectedDateTime > now,
-  );
+  const minimumDate = toDateInputValue(new Date());
   const isRescheduleReady = Boolean(
     form.preferredDate.trim() &&
       form.preferredTime.trim() &&
-      isSelectedDateTimeFuture,
+    availableSlots.includes(form.preferredTime),
   );
   const meta = useMemo(() => actionMeta[action] || actionMeta.confirm, [action]);
   const Icon = meta.icon;
 
+  useEffect(() => {
+    if (!isRescheduleAction || !token || !form.preferredDate) {
+    setAvailableSlots([]);
+    setAvailabilityError("");
+    setSlotsLoading(false);
+    return undefined;
+    }
+
+    let active = true;
+    const fetchAvailableSlots = async () => {
+    setSlotsLoading(true);
+    setAvailabilityError("");
+    try {
+      const query = new URLSearchParams({
+        token,
+        date: form.preferredDate,
+      });
+      const response = await api.get(
+        `/appointments/respond/available-slots?${query}`,
+        );
+      if (active) {
+        setAvailableSlots(response.data?.availableSlots || []);
+      }
+    } catch (error) {
+      if (active) {
+        setAvailableSlots([]);
+        setAvailabilityError(
+          error.response?.data?.message ||
+            "Could not load available appointment times.",
+        );
+      }
+    } finally {
+      if (active) setSlotsLoading(false);
+      }
+    };
+
+    fetchAvailableSlots();
+    return () => {
+    active = false;
+    };
+  }, [form.preferredDate, isRescheduleAction, token]);
+
   const submitResponse = async () => {
     if (isRescheduleAction && !isRescheduleReady) {
-      setSubmitError("Please choose a future date and time.");
+      setSubmitError("Please choose an available future appointment time.");
       return;
     }
 
@@ -103,6 +131,16 @@ export default function AppointmentResponse() {
   const handleFormChange = (event) => {
     const { name, value } = event.target;
     setSubmitError("");
+    if (name === "preferredDate") {
+      setAvailableSlots([]);
+      setAvailabilityError("");
+      setForm((current) => ({
+        ...current,
+        preferredDate: value,
+        preferredTime: "",
+      }));
+      return;
+    }
     setForm((current) => ({
       ...current,
       [name]: value,
@@ -150,7 +188,7 @@ export default function AppointmentResponse() {
           <>
             <p className="mb-6 text-sm leading-relaxed text-slate-600">
               {isRescheduleAction
-                ? "Tell the clinic which date and time would suit you better. The clinic staff will review your request before changing the appointment."
+                ? "Choose an available appointment time that would suit you better. The clinic staff will review your request before changing the appointment."
                 : "Use the button below to tell the clinic that you will attend this appointment."}
             </p>
 
@@ -179,26 +217,51 @@ export default function AppointmentResponse() {
                   min={minimumDate}
                   required
                 />
-                <Input
-                  type="time"
-                  name="preferredTime"
-                  label="Preferred new time"
-                  value={form.preferredTime}
-                  onChange={handleFormChange}
-                  min={
-                    form.preferredDate === today
-                      ? toTimeInputValue(nextMinute)
-                      : undefined
-                  }
-                  required
-                />
-                {form.preferredDate &&
-                  form.preferredTime &&
-                  !isSelectedDateTimeFuture && (
-                    <p className="-mt-3 text-sm text-rose-600" role="alert">
-                      Choose a future date and time.
+                <div className="space-y-2">
+                  <label
+                    htmlFor="preferredTime"
+                    className="block text-sm font-medium text-slate-700"
+                  >
+                    Preferred new time
+                  </label>
+                  <select
+                    id="preferredTime"
+                    name="preferredTime"
+                    value={form.preferredTime}
+                    onChange={handleFormChange}
+                    disabled={
+                      !form.preferredDate ||
+                      slotsLoading ||
+                      availableSlots.length === 0
+                    }
+                    required
+                    className="h-11 w-full rounded-xl border border-surface-200 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <option value="">
+                      {slotsLoading
+                        ? "Loading available times..."
+                        : "Select an available time"}
+                    </option>
+                    {availableSlots.map((slot) => (
+                      <option key={slot} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
+                  {availabilityError && (
+                    <p className="text-sm text-rose-600" role="alert">
+                      {availabilityError}
                     </p>
                   )}
+                  {form.preferredDate &&
+                    !slotsLoading &&
+                    !availabilityError &&
+                    availableSlots.length === 0 && (
+                      <p className="text-sm text-slate-500">
+                        No available times on this date. Please choose another date.
+                      </p>
+                    )}
+                </div>
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">
                     Note for the clinic (optional)

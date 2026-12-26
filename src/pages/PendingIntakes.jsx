@@ -9,6 +9,9 @@ import { hasActiveProAccess, hasEnterpriseAccess } from "../utils/clinicAccess";
 import { getStoredUserObject } from "../utils/authStorage";
 import { patchDashboardSummaryCache, getDashboardSummary } from "../services/dashboardSummary";
 
+const getLocalDateInputValue = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
 export default function PendingIntakes() {
   const storedUser = getStoredUserObject() || {};
   const currentRole = storedUser?.role || "nurse";
@@ -90,6 +93,20 @@ export default function PendingIntakes() {
       return;
     }
 
+    const todayStr = getLocalDateInputValue();
+    if (date < todayStr) {
+      setAvailableSlotsByIntake((current) => ({ ...current, [intakeId]: [] }));
+      setApprovalDrafts((current) => ({
+        ...current,
+        [intakeId]: {
+          ...(current[intakeId] || {}),
+          assignedTime: "",
+        },
+      }));
+      showToast("Choose today or a future date for the appointment.", "error");
+      return;
+    }
+
     try {
       setSlotLoadingByIntake((current) => ({ ...current, [intakeId]: true }));
       const response = await api.get(
@@ -98,10 +115,6 @@ export default function PendingIntakes() {
       let nextSlots = response.data?.availableSlots || [];
 
       const today = new Date();
-      const year = today.getFullYear();
-      const month = String(today.getMonth() + 1).padStart(2, "0");
-      const day = String(today.getDate()).padStart(2, "0");
-      const todayStr = `${year}-${month}-${day}`;
 
       if (date === todayStr) {
         const currentHours = today.getHours();
@@ -276,9 +289,27 @@ export default function PendingIntakes() {
   };
 
   const handleApprove = async (intake) => {
+    const draft = approvalDrafts[intake.id] || createApprovalDraft(intake);
+    const today = getLocalDateInputValue();
+    if (draft.assignedDate && draft.assignedDate < today) {
+      showToast("Choose today or a future date for the appointment.", "error");
+      return;
+    }
+    if (draft.assignedDate && draft.assignedTime) {
+      const assignedStart = new Date(
+        `${draft.assignedDate}T${draft.assignedTime}:00`,
+      );
+      if (
+        Number.isNaN(assignedStart.getTime()) ||
+        assignedStart <= new Date()
+      ) {
+        showToast("Choose a future appointment time.", "error");
+        return;
+      }
+    }
+
     setProcessing(intake.id);
     try {
-      const draft = approvalDrafts[intake.id] || createApprovalDraft(intake);
       await api.post(`/pending-intakes/${intake.id}/approve`, {
         assignedDate: draft.assignedDate,
         assignedTime: draft.assignedTime,
@@ -731,6 +762,7 @@ export default function PendingIntakes() {
                                   <input
                                     type="date"
                                     value={approvalDraft.assignedDate}
+                                    min={getLocalDateInputValue()}
                                     onChange={(event) => {
                                       const nextDate = event.target.value;
                                       setApprovalDrafts((current) => ({
