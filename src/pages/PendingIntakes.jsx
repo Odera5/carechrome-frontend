@@ -12,6 +12,27 @@ import { patchDashboardSummaryCache, getDashboardSummary } from "../services/das
 const getLocalDateInputValue = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
+const getPreferredDateValue = (value) => {
+  const dateValue = String(value || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return "";
+
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const localDate = new Date(year, month - 1, day);
+  return localDate.getFullYear() === year &&
+    localDate.getMonth() === month - 1 &&
+    localDate.getDate() === day
+    ? dateValue
+    : "";
+};
+
+const formatPreferredDate = (value, options) => {
+  const dateValue = getPreferredDateValue(value);
+  if (!dateValue) return "";
+
+  const [year, month, day] = dateValue.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", options);
+};
+
 export default function PendingIntakes() {
   const storedUser = getStoredUserObject() || {};
   const currentRole = storedUser?.role || "nurse";
@@ -33,11 +54,45 @@ export default function PendingIntakes() {
   const [linkCopied, setLinkCopied] = useState(false);
   const [expandedIds, setExpandedIds] = useState({});
 
+  const showToast = (message, type = "success") => setToast({ message, type });
+  const createApprovalDraft = (intake) => {
+    const preferredDate = getPreferredDateValue(intake?.preferredDate);
+
+    return {
+      assignedDate:
+        /^\d{4}-\d{2}-\d{2}$/.test(preferredDate) &&
+        preferredDate >= getLocalDateInputValue()
+          ? preferredDate
+          : "",
+      assignedTime: "",
+    };
+  };
+
+  const loadRequestedSlot = (intake) => {
+    const draft = approvalDrafts[intake.id] || createApprovalDraft(intake);
+    if (
+      draft.assignedDate &&
+      availableSlotsByIntake[intake.id] === undefined &&
+      !slotLoadingByIntake[intake.id]
+    ) {
+      loadAvailableSlots(
+        intake.id,
+        draft.assignedDate,
+        intake.preferredTime || "",
+      );
+    }
+  };
+
   const toggleExpand = (id) => {
+    const willExpand = !expandedIds[id];
     setExpandedIds((prev) => ({
       ...prev,
-      [id]: !prev[id],
+      [id]: willExpand,
     }));
+    if (willExpand) {
+      const intake = intakes.find((item) => item.id === id);
+      if (intake) loadRequestedSlot(intake);
+    }
   };
 
   const allExpanded = intakes.length > 0 && intakes.every((i) => expandedIds[i.id]);
@@ -48,16 +103,12 @@ export default function PendingIntakes() {
       const next = {};
       intakes.forEach((i) => {
         next[i.id] = true;
+        loadRequestedSlot(i);
       });
       setExpandedIds(next);
     }
   };
 
-  const showToast = (message, type = "success") => setToast({ message, type });
-  const createApprovalDraft = () => ({
-    assignedDate: "",
-    assignedTime: "",
-  });
   const hasProAccess = hasActiveProAccess(intakeAccess?.clinic || storedUser?.clinic || {});
   const enterpriseAccess = hasEnterpriseAccess(intakeAccess?.clinic || storedUser?.clinic || {});
   const canManageIntakeAccess =
@@ -288,14 +339,18 @@ export default function PendingIntakes() {
     }
   };
 
-  const handleApprove = async (intake) => {
+  const handleApprove = async (intake, bookAppointment) => {
     const draft = approvalDrafts[intake.id] || createApprovalDraft(intake);
     const today = getLocalDateInputValue();
-    if (draft.assignedDate && draft.assignedDate < today) {
+    if (bookAppointment && (!draft.assignedDate || !draft.assignedTime)) {
+      showToast("Choose an available appointment date and time to book.", "error");
+      return;
+    }
+    if (bookAppointment && draft.assignedDate < today) {
       showToast("Choose today or a future date for the appointment.", "error");
       return;
     }
-    if (draft.assignedDate && draft.assignedTime) {
+    if (bookAppointment) {
       const assignedStart = new Date(
         `${draft.assignedDate}T${draft.assignedTime}:00`,
       );
@@ -306,13 +361,17 @@ export default function PendingIntakes() {
         showToast("Choose a future appointment time.", "error");
         return;
       }
+      if (!(availableSlotsByIntake[intake.id] || []).includes(draft.assignedTime)) {
+        showToast("Choose an available appointment time.", "error");
+        return;
+      }
     }
 
     setProcessing(intake.id);
     try {
       await api.post(`/pending-intakes/${intake.id}/approve`, {
-        assignedDate: draft.assignedDate,
-        assignedTime: draft.assignedTime,
+        assignedDate: bookAppointment ? draft.assignedDate : "",
+        assignedTime: bookAppointment ? draft.assignedTime : "",
       });
       setIntakes(intakes.filter(i => i.id !== intake.id));
       setApprovalDrafts((current) => {
@@ -553,9 +612,12 @@ export default function PendingIntakes() {
               const approvalDraft = approvalDrafts[intake.id] || createApprovalDraft(intake);
               const availableSlots = availableSlotsByIntake[intake.id] || [];
               const slotLoading = Boolean(slotLoadingByIntake[intake.id]);
-              const hasPartialAssignment =
-                (approvalDraft.assignedDate && !approvalDraft.assignedTime) ||
-                (!approvalDraft.assignedDate && approvalDraft.assignedTime);
+              const hasValidAppointmentAssignment = Boolean(
+                !slotLoading &&
+                approvalDraft.assignedDate &&
+                approvalDraft.assignedTime &&
+                availableSlots.includes(approvalDraft.assignedTime),
+              );
               const isExpanded = Boolean(expandedIds[intake.id]);
 
               return (
@@ -614,7 +676,7 @@ export default function PendingIntakes() {
                         <div className="flex items-center gap-2 text-xs font-medium text-slate-700 bg-white md:bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl shadow-2xs">
                           <Calendar size={13} className="text-primary-600 shrink-0" />
                           <span>
-                            {new Date(intake.preferredDate).toLocaleDateString("en-US", {
+                            {formatPreferredDate(intake.preferredDate, {
                               weekday: "short",
                               month: "short",
                               day: "numeric",
@@ -693,7 +755,7 @@ export default function PendingIntakes() {
                                       <div className="flex items-center gap-2 text-slate-800 font-medium text-xs">
                                         <Calendar size={14} className="text-primary-600 shrink-0" />
                                         <span>
-                                          {new Date(intake.preferredDate).toLocaleDateString("en-US", {
+                                          {formatPreferredDate(intake.preferredDate, {
                                             weekday: "long",
                                             month: "long",
                                             day: "numeric",
@@ -750,7 +812,7 @@ export default function PendingIntakes() {
                                   Assign Appointment Slot
                                 </h4>
                                 <span className="text-[11px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                                  Optional
+                                  Booking optional
                                 </span>
                               </div>
 
@@ -829,7 +891,21 @@ export default function PendingIntakes() {
                               </div>
 
                               <p className="text-xs text-slate-500 leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                                💡 Leave both fields blank if you only want to register the patient without booking a slot yet.
+                                {slotLoading
+                                  ? "Checking availability for the requested date and time..."
+                                  : hasValidAppointmentAssignment
+                                    ? "The selected time is available. Approve & Book Appointment to confirm it."
+                                    : approvalDraft.assignedDate && availableSlots.length === 0
+                                      ? "No times are available on this date. Choose another date or register without booking."
+                                      : approvalDraft.assignedDate &&
+                                          intake.preferredTime &&
+                                          !availableSlots.includes(intake.preferredTime)
+                                        ? "The requested time is unavailable. Choose an available time or register without booking."
+                                            : intake.preferredDate && !approvalDraft.assignedDate
+                                              ? "The requested date has passed or is invalid. Choose a future date or register without booking."
+                                              : approvalDraft.assignedDate
+                                                ? "Select an available time to book, or register without booking."
+                                                : "Choose an available future date and time to book, or register without booking."}
                               </p>
                             </div>
                           </div>
@@ -843,7 +919,7 @@ export default function PendingIntakes() {
                             >
                               Close Details
                             </button>
-                            <div className="flex items-center gap-3 w-full sm:w-auto order-1 sm:order-2">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto order-1 sm:order-2">
                               <Button
                                 variant="outline"
                                 onClick={() => setPendingRejectIntake(intake)}
@@ -853,12 +929,20 @@ export default function PendingIntakes() {
                                 <X size={16} className="mr-1.5" /> Decline
                               </Button>
                               <Button
+                                variant="outline"
+                                onClick={() => handleApprove(intake, false)}
+                                disabled={processing === intake.id}
+                                className="w-full sm:w-auto bg-white"
+                              >
+                                <Check size={16} className="mr-1.5" /> Register Without Booking
+                              </Button>
+                              <Button
                                 className="w-full sm:w-auto bg-primary-600 hover:bg-primary-700 text-white shadow-sm"
-                                onClick={() => handleApprove(intake)}
-                                disabled={hasPartialAssignment}
+                                onClick={() => handleApprove(intake, true)}
+                                disabled={!hasValidAppointmentAssignment || processing === intake.id}
                                 isLoading={processing === intake.id}
                               >
-                                <Check size={16} className="mr-1.5" /> Approve & Register
+                                <Check size={16} className="mr-1.5" /> Approve & Book Appointment
                               </Button>
                             </div>
                           </div>
