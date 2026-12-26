@@ -93,7 +93,7 @@ export default function PhoneNumberInput({
           <option value="">Code</option>
           {PHONE_COUNTRY_OPTIONS.map((country) => (
             <option key={country.region} value={country.region}>
-              {country.flag} +{country.callingCode}
+              +{country.callingCode}
             </option>
           ))}
         </select>
