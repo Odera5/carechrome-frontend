@@ -123,7 +123,7 @@ export default function PatientPicker({
       {label && (
         <label className="text-sm font-medium text-slate-700">
           {label}
-          {required ? " *" : ""}
+          {required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
         </label>
       )}
       <div className="relative" ref={dropdownRef}>

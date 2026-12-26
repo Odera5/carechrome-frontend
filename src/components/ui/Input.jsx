@@ -2,16 +2,20 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 
 const Input = React.forwardRef(
-  ({ className = '', type, label, icon: Icon, error, onClear, value, ...props }, ref) => {
+  ({ className = '', type, label, icon: Icon, error, onClear, value, required = false, ...props }, ref) => {
     const [showPassword, setShowPassword] = useState(false);
     const isPassword = type === 'password';
     const inputType = isPassword ? (showPassword ? 'text' : 'password') : type;
+    const labelHasAsterisk = typeof label === 'string' && label.trimEnd().endsWith('*');
+    const displayLabel = labelHasAsterisk ? label.trimEnd().slice(0, -1).trimEnd() : label;
+    const isRequired = required || labelHasAsterisk;
 
     return (
       <div className="w-full">
         {label && (
           <label className="mb-2 block text-sm font-medium text-slate-700">
-            {label}
+            {displayLabel}
+            {isRequired && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
           </label>
         )}
         <div className="relative">
@@ -27,6 +31,7 @@ const Input = React.forwardRef(
             } ${isPassword || onClear ? 'pr-10' : ''} ${error ? 'border-red-500 focus-visible:ring-red-500' : ''} ${className}`}
             ref={ref}
             value={value}
+            required={isRequired}
             {...props}
           />
           {isPassword && (

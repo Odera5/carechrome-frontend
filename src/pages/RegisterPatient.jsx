@@ -10,6 +10,12 @@ import { Card, CardContent } from "../components/ui/Card";
 import usePersistentState from "../hooks/usePersistentState";
 import { isTrialingClinic, getTrialDaysRemaining } from "../utils/clinicAccess";
 import { getStoredUserObject } from "../utils/authStorage";
+import {
+  getPhoneRegion,
+  getPhoneNumberError,
+  isValidEmailAddress,
+  normalizePhoneNumber,
+} from "../utils/contactValidation";
 
 const emptyPatientForm = {
   firstName: "",
@@ -41,10 +47,15 @@ export default function RegisterPatient() {
 
   const storedUser = getStoredUserObject() || {};
   const clinic = storedUser?.clinic || {};
+  const phoneRegion = getPhoneRegion(clinic.country);
   const trialing = isTrialingClinic(clinic);
   const remainingTrialDays = getTrialDaysRemaining(clinic);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const handlePhoneBlur = () => {
+    const phone = normalizePhoneNumber(form.phone, phoneRegion);
+    if (phone) setForm((prev) => ({ ...prev, phone }));
+  };
 
   const handleDateOfBirthChange = (e) => {
     const dobValue = e.target.value;
@@ -72,9 +83,11 @@ export default function RegisterPatient() {
     const fullName = `${form.firstName?.trim() || ""} ${form.lastName?.trim() || ""} ${form.otherName?.trim() || ""}`.trim();
     if (!form.firstName?.trim() || !form.lastName?.trim()) return showToast("First and Last name are required.", "error");
     if (!form.age || Number(form.age) <= 0) return showToast("Age must be greater than 0.", "error");
-    if (!form.phone?.trim()) return showToast("Phone number is required.", "error");
+    const phoneError = getPhoneNumberError(form.phone, phoneRegion);
+    if (phoneError) return showToast(phoneError, "error");
     if (!form.address?.trim()) return showToast("Residential address is required.", "error");
-    if (form.email && !/\S+@\S+\.\S+/.test(form.email)) return showToast("Invalid email address.", "error");
+    if (!form.email?.trim()) return showToast("Email address is required.", "error");
+    if (!isValidEmailAddress(form.email)) return showToast("Invalid email address.", "error");
 
     try {
       setLoading(true);
@@ -85,7 +98,7 @@ export default function RegisterPatient() {
         dateOfBirth: form.dateOfBirth || "",
         gender: form.gender || "other",
         occupation: form.occupation?.trim() || "",
-        phone: form.phone?.trim() || "",
+        phone: normalizePhoneNumber(form.phone, phoneRegion),
         address: form.address?.trim() || "",
         email: form.email?.trim() || "",
         nextOfKinName: form.nextOfKinName?.trim() || "",
@@ -269,23 +282,33 @@ export default function RegisterPatient() {
                   <Input
                     label="Phone Number *"
                     name="phone"
+                    type="tel"
                     icon={Phone}
                     value={form.phone}
                     onChange={handleChange}
-                    placeholder="+1 (555) 000-0000"
+                    onBlur={handlePhoneBlur}
+                    placeholder={phoneRegion === "NG" ? "+234 803 123 4567" : "Local or international number"}
                     disabled={loading}
                     required
+                    inputMode="tel"
+                    pattern="[0-9+(). -]+"
+                    maxLength={25}
+                    title="Enter a valid phone number. Local numbers are converted using the clinic's country."
+                    autoComplete="tel"
                   />
 
                   <Input
-                    label="Email Address"
+                    label="Email Address *"
                     name="email"
                     type="email"
                     icon={Mail}
                     value={form.email}
                     onChange={handleChange}
-                    placeholder="patient@example.com (Optional)"
+                    placeholder="patient@example.com"
                     disabled={loading}
+                    required
+                    maxLength={254}
+                    autoComplete="email"
                   />
                 </div>
 
@@ -299,6 +322,8 @@ export default function RegisterPatient() {
                     placeholder="Full street address"
                     disabled={loading}
                     required
+                    maxLength={500}
+                    autoComplete="street-address"
                   />
                 </div>
 

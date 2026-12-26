@@ -56,7 +56,12 @@ export default function UpgradePlan() {
   const paidSubscriptionActive = hasActivePaidSubscription(clinic);
   const subscriptionStatus = String(clinic?.paystackSubscriptionStatus || "").toLowerCase();
 
-  const autoRenewCanceled = subscriptionStatus === "non-renewing";
+  const autoRenewCanceled = [
+    "non-renewing",
+    "cancelled",
+    "canceled",
+    "completed",
+  ].includes(subscriptionStatus);
   const subscriptionCannotResume = ["cancelled", "canceled", "completed"].includes(subscriptionStatus);
 
   const proAccessActive = hasActiveProAccess(clinic);
@@ -579,7 +584,7 @@ export default function UpgradePlan() {
                       </p>
                     ) : currentPaidPeriodActive ? (
                       <p className="text-xs text-amber-800 leading-relaxed">
-                        Your current paid access is preserved. A new subscription can be started after this date.
+                        Your current paid access is preserved. Schedule auto-renewal now to start billing after this date. No payment will be taken today.
                       </p>
                     ) : autoRenewCanceled && remainingPaidDays > 0 ? (
                       <p className="text-xs text-amber-800 leading-relaxed">
@@ -606,10 +611,11 @@ export default function UpgradePlan() {
                     </Button>
                   ) : currentPaidPeriodActive ? (
                     <Button
-                      className="w-full py-4 text-base font-bold bg-primary-500 text-white border-transparent"
-                      disabled
+                      className="w-full py-4 text-base font-bold bg-primary-500 hover:bg-primary-400 text-white shadow-[0_0_20px_rgba(14,165,233,0.3)] border-transparent"
+                      onClick={executeResumeAutoRenew}
+                      isLoading={resumeLoading}
                     >
-                      New subscription available after {formattedAccessThroughDate || "access ends"}
+                      Schedule Auto-Renewal for {formattedAccessThroughDate || "access end"}
                     </Button>
                   ) : autoRenewCanceled ? (
                     <Button
@@ -778,7 +784,7 @@ export default function UpgradePlan() {
                         </p>
                       ) : currentPaidPeriodActive ? (
                         <p className="text-xs text-amber-200/90 leading-relaxed">
-                          Your current paid access is preserved. A new subscription can be started after this date.
+                          Your current paid access is preserved. Schedule auto-renewal now to start billing after this date. No payment will be taken today.
                         </p>
                       ) : autoRenewCanceled && remainingPaidDays > 0 ? (
                         <p className="text-xs text-amber-200/90 leading-relaxed">
@@ -814,9 +820,10 @@ export default function UpgradePlan() {
                   <Button
                     variant="outline"
                     className="mb-6 w-full border-white/20 bg-white/10 text-white hover:bg-white/15"
-                    disabled
+                    onClick={executeResumeAutoRenew}
+                    isLoading={resumeLoading}
                   >
-                    New subscription available after {formattedAccessThroughDate || "access ends"}
+                    Schedule Auto-Renewal for {formattedAccessThroughDate || "access end"}
                   </Button>
                 ) : autoRenewCanceled ? (
                   <Button

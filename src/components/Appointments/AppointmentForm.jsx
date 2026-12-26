@@ -11,12 +11,19 @@ import usePersistentState from "../../hooks/usePersistentState";
 import PatientPicker from "../ui/PatientPicker";
 import { hasActiveProAccess } from "../../utils/clinicAccess";
 import { getStoredUserObject } from "../../utils/authStorage";
+import {
+  getPhoneRegion,
+  getPhoneNumberError,
+  isValidEmailAddress,
+  normalizePhoneNumber,
+} from "../../utils/contactValidation";
 
 export default function AppointmentForm({ patientId = null, appointment = null, onSuccess, onCancel, draftStorageKey = "carechrome:draft:appointment-form:new" }) {
   const dentistAssignmentEnabled = false;
   const navigate = useNavigate();
   const storedUser = getStoredUserObject() || {};
   const clinic = storedUser?.clinic || {};
+  const phoneRegion = getPhoneRegion(clinic.country);
   const hasProReminderAccess = hasActiveProAccess(clinic);
   const [formData, setFormData, clearFormDraft] = usePersistentState(
     `${draftStorageKey}:form`,
@@ -103,6 +110,10 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
 
   const handleChange = (e) => setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   const handleNewPatientChange = (e) => setNewPatient((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleNewPatientPhoneBlur = () => {
+    const phone = normalizePhoneNumber(newPatient.phone, phoneRegion);
+    if (phone) setNewPatient((prev) => ({ ...prev, phone }));
+  };
 
   const formatSelectedDateLabel = (value) => {
     if (!value) return "selected date";
@@ -151,11 +162,30 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
           setToast({ show: true, message: "New patient name and age are required", type: "error" });
           setLoading(false); return;
         }
-        if (formData.reminderEnabled && !newPatient.email.trim()) {
-          setToast({ show: true, message: "Patient email is required for automated reminders", type: "error" });
+        const phoneError = getPhoneNumberError(newPatient.phone, phoneRegion);
+        if (phoneError) {
+          setToast({ show: true, message: phoneError, type: "error" });
           setLoading(false); return;
         }
-        const patientResponse = await api.post("/patients", newPatient);
+        if (!newPatient.email.trim()) {
+          setToast({ show: true, message: "Patient email is required", type: "error" });
+          setLoading(false); return;
+        }
+        if (!isValidEmailAddress(newPatient.email)) {
+          setToast({ show: true, message: "Enter a valid email address", type: "error" });
+          setLoading(false); return;
+        }
+        if (!newPatient.address.trim()) {
+          setToast({ show: true, message: "Patient address is required", type: "error" });
+          setLoading(false); return;
+        }
+        const patientResponse = await api.post("/patients", {
+          ...newPatient,
+          name: newPatient.name.trim(),
+          phone: normalizePhoneNumber(newPatient.phone, phoneRegion),
+          email: newPatient.email.trim(),
+          address: newPatient.address.trim(),
+        });
         resolvedPatientId = getEntityId(patientResponse.data);
       }
 
@@ -230,8 +260,8 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
                 />
               ) : (
                 <>
-                  <Input label="New Patient's Full Name *" name="name" icon={User} value={newPatient.name} onChange={handleNewPatientChange} required={patientMode === "new"} />
-                  <Input label="Age *" name="age" type="number" icon={Calendar} value={newPatient.age} onChange={handleNewPatientChange} required={patientMode === "new"} min="0" />
+                  <Input label="New Patient's Full Name" name="name" icon={User} value={newPatient.name} onChange={handleNewPatientChange} required={patientMode === "new"} />
+                  <Input label="Age" name="age" type="number" icon={Calendar} value={newPatient.age} onChange={handleNewPatientChange} required={patientMode === "new"} min="0" />
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium text-slate-700">Gender</label>
                     <div className="relative">
@@ -241,18 +271,18 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
                       </select>
                     </div>
                   </div>
-                  <Input label="Phone" name="phone" icon={Phone} value={newPatient.phone} onChange={handleNewPatientChange} />
-                  <Input label="Email" name="email" type="email" icon={Mail} value={newPatient.email} onChange={handleNewPatientChange} />
-                  <Input label="Address" name="address" icon={MapPin} value={newPatient.address} onChange={handleNewPatientChange} />
+                  <Input label="Phone" name="phone" type="tel" icon={Phone} value={newPatient.phone} onChange={handleNewPatientChange} onBlur={handleNewPatientPhoneBlur} placeholder={phoneRegion === "NG" ? "+234 803 123 4567" : "Local or international number"} required={patientMode === "new"} inputMode="tel" pattern="[0-9+(). -]+" maxLength={25} title="Enter a valid phone number. Local numbers are converted using the clinic's country." autoComplete="tel" />
+                  <Input label="Email" name="email" type="email" icon={Mail} value={newPatient.email} onChange={handleNewPatientChange} required={patientMode === "new"} maxLength={254} autoComplete="email" />
+                  <Input label="Address" name="address" icon={MapPin} value={newPatient.address} onChange={handleNewPatientChange} required={patientMode === "new"} maxLength={500} autoComplete="street-address" />
                 </>
               )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-              <Input label="Appointment Date *" name="appointmentDate" type="date" icon={Calendar} value={formData.appointmentDate} onChange={handleChange} min={getMinDate()} required />
+              <Input label="Appointment Date" name="appointmentDate" type="date" icon={Calendar} value={formData.appointmentDate} onChange={handleChange} min={getMinDate()} required />
               
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-slate-700">Time Slot *</label>
+                <label className="text-sm font-medium text-slate-700">Time Slot <span className="text-red-600" aria-hidden="true">*</span></label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     {slotLoading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-slate-400 border-t-transparent" /> : <Clock size={18} className="text-slate-400" />}
@@ -282,7 +312,7 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
                 </div>
               </div>
 
-              <Input label="Duration (min) *" name="duration" type="number" icon={Clock} value={formData.duration} onChange={handleChange} min="15" step="15" />
+              <Input label="Duration (min)" name="duration" type="number" icon={Clock} value={formData.duration} onChange={handleChange} min="15" step="15" required />
             </div>
 
             <div className="space-y-1.5">

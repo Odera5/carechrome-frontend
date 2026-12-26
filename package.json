@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "npm run generate:version && vite build",
     "lint": "eslint .",
+    "test:validation": "node --test tests/contact-validation.spec.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
     "crypto-browserify": "^3.3.0",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.38.0",
+    "libphonenumber-js": "^1.13.19",
     "lucide-react": "^1.8.0",
     "papaparse": "^5.5.3",
     "react": "^19.2.0",

@@ -17,6 +17,11 @@ import { Card, CardContent } from "../components/ui/Card";
 import usePersistentState from "../hooks/usePersistentState";
 import { readStoredJson } from "../utils/persistence";
 import { getStoredUserObject } from "../utils/authStorage";
+import {
+  getPhoneRegion,
+  getPhoneNumberError,
+  normalizePhoneNumber,
+} from "../utils/contactValidation";
 
 const RECORDS_PER_PAGE = 10;
 
@@ -24,6 +29,7 @@ export default function PatientRecord() {
   const { id } = useParams();
   const navigate = useNavigate();
   const storedUser = getStoredUserObject() || {};
+  const phoneRegion = getPhoneRegion(storedUser?.clinic?.country);
   const canEditPatient =
     storedUser.role === "admin" ||
     storedUser.role === "branch_manager" ||
@@ -273,6 +279,10 @@ export default function PatientRecord() {
   };
 
   const handlePatientFormChange = (e) => setPatientForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const handlePatientPhoneBlur = () => {
+    const phone = normalizePhoneNumber(patientForm.phone, phoneRegion);
+    if (phone) setPatientForm((current) => ({ ...current, phone }));
+  };
   
   const handleDateOfBirthChange = (e) => {
     const dobValue = e.target.value;
@@ -311,13 +321,17 @@ export default function PatientRecord() {
     e.preventDefault();
     if (!patientForm.name.trim()) return showToast("Patient name cannot be empty.", "error");
     if (!patientForm.age || Number(patientForm.age) <= 0) return showToast("Age must be greater than 0.", "error");
-    if (!patientForm.phone?.trim()) return showToast("Phone number is required.", "error");
+    const phoneError = getPhoneNumberError(patientForm.phone, phoneRegion);
+    if (phoneError) return showToast(phoneError, "error");
     if (!patientForm.address?.trim()) return showToast("Home address is required.", "error");
     if (patientForm.email && !/\S+@\S+\.\S+/.test(patientForm.email)) return showToast("Invalid email.", "error");
 
     try {
       setPatientSaveLoading(true);
-      const res = await api.put(`/patients/${id}`, patientForm);
+      const res = await api.put(`/patients/${id}`, {
+        ...patientForm,
+        phone: normalizePhoneNumber(patientForm.phone, phoneRegion),
+      });
       setPatient(res.data);
       clearPatientFormDraft();
       clearShowEditPatientModalDraft();
@@ -512,9 +526,9 @@ export default function PatientRecord() {
               <Input label="Age (Auto-calculated)" name="age" type="number" value={patientForm.age} disabled={true} className="bg-slate-100 text-slate-500 h-[46px]" required />
               <div className="space-y-1.5 focus-within:text-primary-600"><label className="text-sm font-semibold text-slate-700 leading-none">Sex</label><select name="gender" value={patientForm.gender} onChange={handlePatientFormChange} disabled={patientSaveLoading} className="w-full rounded-xl border border-slate-200 p-3 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm h-[46px] capitalize"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
               <Input label="Occupation" name="occupation" value={patientForm.occupation || ""} onChange={handlePatientFormChange} disabled={patientSaveLoading} className="bg-white" />
-              <Input label="Phone Number *" name="phone" value={patientForm.phone} onChange={handlePatientFormChange} disabled={patientSaveLoading} className="bg-white" required />
+              <Input label="Phone Number *" name="phone" type="tel" value={patientForm.phone} onChange={handlePatientFormChange} onBlur={handlePatientPhoneBlur} disabled={patientSaveLoading} className="bg-white" required inputMode="tel" pattern="[0-9+(). -]+" maxLength={25} title="Enter a valid phone number. Local numbers are converted using the clinic's country." autoComplete="tel" />
               <Input label="Email Address" name="email" type="email" value={patientForm.email} onChange={handlePatientFormChange} disabled={patientSaveLoading} className="bg-white" />
-              <div className="sm:col-span-2 space-y-1.5"><label className="text-sm font-semibold text-slate-700 leading-none">Home Address *</label><textarea name="address" value={patientForm.address} onChange={handlePatientFormChange} disabled={patientSaveLoading} rows="2" className="w-full rounded-xl border border-slate-200 p-3 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm resize-none" required /></div>
+              <div className="sm:col-span-2 space-y-1.5"><label className="text-sm font-semibold text-slate-700 leading-none">Home Address <span className="ml-1 text-red-600" aria-hidden="true">*</span></label><textarea name="address" value={patientForm.address} onChange={handlePatientFormChange} disabled={patientSaveLoading} rows="2" className="w-full rounded-xl border border-slate-200 p-3 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm resize-none" required /></div>
               
               <div className="sm:col-span-2 border-t border-slate-200 pt-4 mt-2">
                 <h4 className="text-sm font-bold text-slate-800 mb-4">Next of Kin / Emergency Contact</h4>
