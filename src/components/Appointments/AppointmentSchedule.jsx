@@ -117,6 +117,7 @@ export default function AppointmentSchedule({ patientId = null }) {
         params.append("endDate", selectedDate);
       }
       params.append("status", "scheduled");
+      params.append("sort", "upcoming");
       params.append("page", String(currentPage));
       params.append("limit", String(APPOINTMENTS_PER_PAGE));
 
