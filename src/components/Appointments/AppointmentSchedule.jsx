@@ -515,8 +515,8 @@ export default function AppointmentSchedule({ patientId = null }) {
           </div>
           {pagination.total > 0 && (
             <Card className="border-0 shadow-sm bg-white mt-6">
-              <CardContent className="p-4 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5">
-                <p className="text-sm font-medium text-slate-600 text-center">
+              <CardContent className="p-4 flex min-h-[76px] flex-col sm:flex-row items-center justify-between gap-4">
+                <p className="text-sm font-medium text-slate-600">
                   Showing <strong className="text-slate-900">{((currentPage - 1) * APPOINTMENTS_PER_PAGE) + 1}-{Math.min(((currentPage - 1) * APPOINTMENTS_PER_PAGE) + appointments.length, pagination.total)}</strong> of <strong className="text-slate-900">{pagination.total}</strong> appointments
                 </p>
                 <div className="flex items-center gap-2">
