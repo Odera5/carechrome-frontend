@@ -276,7 +276,7 @@ export default function PatientIntakeForm() {
   const isStepValid = () => {
     if (currentStep === 1) {
       const ageNum = parseInt(form.age, 10);
-      const isAgeValid = !isNaN(ageNum) && ageNum >= 1 && ageNum <= 120;
+      const isAgeValid = !isNaN(ageNum) && ageNum >= 1 && ageNum <= 150;
       return form.firstName.trim() !== "" &&
         form.lastName.trim() !== "" &&
         form.dateOfBirth.trim() !== "" &&
@@ -316,8 +316,8 @@ export default function PatientIntakeForm() {
       return;
     }
     const age = Number(form.age);
-    if (!Number.isInteger(age) || age < 1 || age > 120) {
-      setError("Patient age must be between 1 and 120 years.");
+    if (!Number.isInteger(age) || age < 1 || age > 150) {
+      setError("Patient age must be between 1 and 150 years.");
       setSubmitting(false);
       return;
     }
@@ -468,7 +468,7 @@ export default function PatientIntakeForm() {
                            </div>
                            <Input label="Occupation" name="occupation" value={form.occupation} onChange={handleChange} placeholder="Optional" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
                            <Input label="Date of Birth *" name="dateOfBirth" type="date" value={form.dateOfBirth} onChange={handleDateOfBirthChange} max={getLatestAllowedDateOfBirth()} required className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
-                           <Input label="Age (Auto-calculated)" name="age" type="number" value={form.age} placeholder="Auto-calculated" disabled={true} required min="1" max="120" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
+                           <Input label="Age (Auto-calculated)" name="age" type="number" value={form.age} placeholder="Auto-calculated" disabled={true} required min="1" max="150" className="bg-slate-50 h-14 rounded-xl border-slate-200 text-lg" />
                            {form.age === "0" && <p className="mt-1 text-sm text-red-600">Patient must be at least 1 year old.</p>}
                            <div className="space-y-1.5">
                               <label className="text-sm font-semibold text-slate-700 block">Gender <span className="text-red-600" aria-hidden="true">*</span></label>

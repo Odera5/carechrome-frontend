@@ -20,8 +20,16 @@ import { getStoredUserObject, updateStoredUser } from "../utils/authStorage";
 const initialForm = {
   clinicName: "", clinicEmail: "", clinicPhone: "", clinicCountry: "", clinicCity: "", clinicAddress: "", contactPerson: "",
   logoUrl: "", brandColor: "#0f172a",
+  appointmentOpeningTime: "09:00",
+  appointmentClosingTime: "17:00",
   reminderOffsets: [1440, 120],
   procedurePresetPrices: DEFAULT_PROCEDURE_PRESETS,
+};
+
+const parseClinicTime = (value) => {
+  if (!/^(?:[01]\d|2[0-3]):(?:00|30)$/.test(value || "")) return null;
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
 };
 
 const PRESET_DESCRIPTIONS = Array.from(new Set(DEFAULT_PROCEDURE_PRESETS.map(p => p.description)));
@@ -337,9 +345,24 @@ export default function ClinicSettings() {
             clinicName: clinic?.name || "", clinicEmail: clinic?.email || "", clinicPhone: clinic?.phone || "",
             clinicCountry: clinic?.country || "", clinicCity: clinic?.city || "", clinicAddress: clinic?.address || "", contactPerson: clinic?.contactPerson || "",
             logoUrl: clinic?.logoUrl || "", brandColor: clinic?.brandColor || "#0f172a",
+            appointmentOpeningTime: clinic?.appointmentOpeningTime || "09:00",
+            appointmentClosingTime: clinic?.appointmentClosingTime || "17:00",
             reminderOffsets: clinic?.reminderOffsets || [1440, 120],
             procedurePresetPrices: normalizeProcedurePresets(clinic?.procedurePresetPrices),
           });
+        } else {
+          setForm((current) => ({
+            ...initialForm,
+            ...current,
+            appointmentOpeningTime:
+              current.appointmentOpeningTime ??
+              clinic?.appointmentOpeningTime ??
+              "09:00",
+            appointmentClosingTime:
+              current.appointmentClosingTime ??
+              clinic?.appointmentClosingTime ??
+              "17:00",
+          }));
         }
       } catch (err) { setToast({ show: true, message: err.response?.data?.message || "Failed to load profile", type: "error" }); } 
       finally { setLoading(false); }
@@ -373,6 +396,26 @@ export default function ClinicSettings() {
 
   const saveSection = async (section, dataToSave, successMsg) => {
     let payload = { ...dataToSave };
+
+    if (section === "profile") {
+      const openingMinutes = parseClinicTime(payload.appointmentOpeningTime);
+      const closingMinutes = parseClinicTime(payload.appointmentClosingTime);
+      if (
+        openingMinutes === null ||
+        closingMinutes === null ||
+        closingMinutes - openingMinutes < 30
+      ) {
+        return setToast({
+          show: true,
+          message:
+            "Clinic hours must use 30-minute increments and include at least one 30-minute appointment.",
+          type: "error",
+        });
+      }
+    } else {
+      delete payload.appointmentOpeningTime;
+      delete payload.appointmentClosingTime;
+    }
     
     if (payload.reminderOffsets && Array.isArray(payload.reminderOffsets)) {
       if (payload.reminderOffsets.some(offset => offset === "" || Number(offset) <= 0)) {
@@ -435,6 +478,8 @@ export default function ClinicSettings() {
           clinicAddress: clinic.address || "",
           contactPerson: clinic.contactPerson || "",
           logoUrl: clinic.logoUrl || "",
+          appointmentOpeningTime: clinic.appointmentOpeningTime || "09:00",
+          appointmentClosingTime: clinic.appointmentClosingTime || "17:00",
           reminderOffsets: clinic.reminderOffsets || [1440, 120],
         }));
       } else if (section === "branding") {
@@ -582,6 +627,45 @@ export default function ClinicSettings() {
                          <div className="space-y-1.5 md:col-span-2">
                            <label className="text-sm font-semibold text-slate-700">Clinic Address</label>
                            <textarea name="clinicAddress" value={form.clinicAddress} onChange={handleChange} className="w-full rounded-xl border border-slate-200 p-3 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm resize-none" rows="3" />
+                         </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-6">
+                         <div className="mb-4">
+                           <h3 className="mb-1 flex items-center text-lg font-bold text-slate-900">
+                             <Clock size={20} className="mr-2 text-sky-600" /> Appointment Hours
+                           </h3>
+                           <p className="text-sm text-slate-600">
+                             These hours apply every day. Appointment start times are offered in 30-minute increments and must finish by closing time.
+                           </p>
+                         </div>
+                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                           <Input
+                             label="Opening time"
+                             name="appointmentOpeningTime"
+                             type="time"
+                             min="00:00"
+                             max="23:30"
+                             step="1800"
+                             value={form.appointmentOpeningTime || "09:00"}
+                             onChange={handleChange}
+                             required
+                             icon={Clock}
+                             className="bg-white"
+                           />
+                           <Input
+                             label="Closing time"
+                             name="appointmentClosingTime"
+                             type="time"
+                             min="00:30"
+                             max="23:30"
+                             step="1800"
+                             value={form.appointmentClosingTime || "17:00"}
+                             onChange={handleChange}
+                             required
+                             icon={Clock}
+                             className="bg-white"
+                           />
                          </div>
                       </div>
 

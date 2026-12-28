@@ -174,8 +174,8 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
           setLoading(false); return;
         }
         const age = Number(newPatient.age);
-        if (!newPatient.age || !Number.isInteger(age) || age < 1 || age > 120) {
-          setToast({ show: true, message: "Patient age must be a whole number between 1 and 120", type: "error" });
+        if (!newPatient.age || !Number.isInteger(age) || age < 1 || age > 150) {
+          setToast({ show: true, message: "Patient age must be a whole number between 1 and 150", type: "error" });
           setLoading(false); return;
         }
         const phoneError = getPhoneNumberError(newPatient.phone, phoneRegion);
@@ -282,7 +282,7 @@ export default function AppointmentForm({ patientId = null, appointment = null, 
               ) : (
                 <>
                   <Input label="New Patient's Full Name" name="name" icon={User} value={newPatient.name} onChange={handleNewPatientChange} required={patientMode === "new"} />
-                  <Input label="Age" name="age" type="number" icon={Calendar} value={newPatient.age} onChange={handleNewPatientChange} required={patientMode === "new"} min="1" max="120" step="1" />
+                  <Input label="Age" name="age" type="number" icon={Calendar} value={newPatient.age} onChange={handleNewPatientChange} required={patientMode === "new"} min="1" max="150" step="1" />
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium text-slate-700">Gender</label>
                     <div className="relative">
