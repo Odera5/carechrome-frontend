@@ -255,43 +255,16 @@ export default function Signup() {
   };
 
   const openRoleEditor = (member) => {
-    const assignedBranchIds = Array.isArray(member.assignedBranchIds)
-      ? member.assignedBranchIds
-      : [];
     setRoleEditor({
       id: member.id,
       name: member.name,
       currentRole: member.role,
       role: member.role,
-      assignedBranchIds:
-        assignedBranchIds.length > 0
-          ? assignedBranchIds
-          : [member.branchId || branches.find((branch) => branch.isPrimary)?.id || branches[0]?.id].filter(Boolean),
-    });
-  };
-
-  const toggleRoleBranch = (branchId) => {
-    setRoleEditor((current) => {
-      if (!current) return current;
-      return {
-        ...current,
-        assignedBranchIds: current.assignedBranchIds.includes(branchId)
-          ? current.assignedBranchIds.filter((id) => id !== branchId)
-          : [...current.assignedBranchIds, branchId],
-      };
     });
   };
 
   const submitRoleChange = async () => {
     if (!roleEditor) return;
-    if (
-      roleEditor.role !== "admin" &&
-      roleEditor.assignedBranchIds.length === 0
-    ) {
-      setConfirmConfig(null);
-      showToast("Assign at least one branch to this staff account.", "error");
-      return;
-    }
     try {
       setBusyStaffId(roleEditor.id);
       setConfirmConfig((current) =>
@@ -299,7 +272,6 @@ export default function Signup() {
       );
       await api.patch(`/auth/staff/${roleEditor.id}/role`, {
         role: roleEditor.role,
-        assignedBranchIds: roleEditor.assignedBranchIds,
       });
       setRoleEditor(null);
       setConfirmConfig(null);
@@ -845,31 +817,9 @@ export default function Signup() {
                 </select>
               </div>
               {roleEditor.role !== "admin" && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-slate-700">
-                    Assigned branches *
-                  </p>
-                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    {branches.filter((branch) => branch.isActive).map((branch) => (
-                      <label
-                        key={branch.id}
-                        className="flex items-center gap-3 rounded-lg bg-white px-3 py-2 text-sm text-slate-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={roleEditor.assignedBranchIds.includes(branch.id)}
-                          onChange={() => toggleRoleBranch(branch.id)}
-                        />
-                        <span>{branch.city || branch.name}{branch.area ? ` - ${branch.area}` : ""}</span>
-                      </label>
-                    ))}
-                  </div>
-                  {roleEditor.assignedBranchIds.length === 0 && (
-                    <p className="text-xs text-rose-600">
-                      Select at least one branch before continuing.
-                    </p>
-                  )}
-                </div>
+                <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+                  Branch assignments are managed separately from role changes.
+                </p>
               )}
               {roleEditor.role === "admin" && (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-900">
@@ -887,11 +837,7 @@ export default function Signup() {
               </Button>
               <Button
                 onClick={confirmRoleChange}
-                disabled={
-                  roleEditor.role === roleEditor.currentRole ||
-                  (roleEditor.role !== "admin" &&
-                    roleEditor.assignedBranchIds.length === 0)
-                }
+                disabled={roleEditor.role === roleEditor.currentRole}
               >
                 Review role change
               </Button>

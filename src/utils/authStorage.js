@@ -5,6 +5,14 @@ const AUTH_KEYS = [
   "carechrome:active-branch-id",
 ];
 
+export const AUTH_USER_UPDATED_EVENT = "carechrome:auth-user-updated";
+
+const notifyAuthUserUpdated = () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_USER_UPDATED_EVENT));
+  }
+};
+
 function getAvailableStorage(type) {
   if (typeof window === "undefined") return null;
 
@@ -92,6 +100,7 @@ export function saveAuthSession({
   if (refreshToken) {
     storage.setItem("refreshToken", refreshToken);
   }
+  notifyAuthUserUpdated();
 }
 
 export function updateStoredAccessToken(accessToken) {
@@ -132,6 +141,7 @@ export function updateStoredUser(userPatch) {
       }
     },
   );
+  notifyAuthUserUpdated();
 }
 
 export function clearAuthState() {
@@ -172,4 +182,5 @@ export function clearAuthState() {
       // ignore
     }
   }
+  notifyAuthUserUpdated();
 }

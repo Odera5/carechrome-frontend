@@ -39,6 +39,7 @@ import Toast from "../Toast";
 import carechromeLogo from "../../assets/CareChrome-white.webp";
 import { getStoredUserObject, updateStoredUser } from "../../utils/authStorage";
 import { resolveAssetUrl } from "../../utils/assetUrl";
+import useAuthUser from "../../hooks/useAuthUser";
 import {
   BRANCHES_UPDATED_EVENT,
   getActiveBranchId,
@@ -212,7 +213,7 @@ export default function DashboardLayout() {
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const branchMenuRef = useRef(null);
 
-  const storedUser = getStoredUserObject() || {};
+  const storedUser = useAuthUser() || {};
   const [profileRoleLabel] = useState(() => {
     if (storedUser.isClinicOwner && storedUser.role === "admin") return "Clinic Owner";
     if (storedUser.customRoleTitle) return storedUser.customRoleTitle;
@@ -232,6 +233,53 @@ export default function DashboardLayout() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileToast, setProfileToast] = useState(null);
   const [layoutToast, setLayoutToast] = useState(null);
+
+  useEffect(() => {
+    const userId = storedUser.id;
+    if (!userId || ["admin", "billing_staff"].includes(storedUser.role)) return;
+
+    let active = true;
+    let refreshInFlight = false;
+    const refreshPermissions = async () => {
+      if (refreshInFlight || document.visibilityState === "hidden") return;
+      refreshInFlight = true;
+      try {
+        const response = await api.get("/auth/me");
+        const refreshedUser = response.data?.user;
+        const currentStoredUser = getStoredUserObject();
+        if (
+          active &&
+          refreshedUser?.id === userId &&
+          currentStoredUser?.id === userId &&
+          typeof refreshedUser.canAccessBilling === "boolean" &&
+          currentStoredUser.canAccessBilling !== refreshedUser.canAccessBilling
+        ) {
+          updateStoredUser(refreshedUser);
+        }
+      } catch (error) {
+        if (active) {
+          console.error("Failed to refresh current user permissions:", error);
+        }
+      } finally {
+        refreshInFlight = false;
+      }
+    };
+    const refreshOnVisibility = () => {
+      if (document.visibilityState === "visible") refreshPermissions();
+    };
+
+    refreshPermissions();
+    const intervalId = window.setInterval(refreshPermissions, 60_000);
+    window.addEventListener("focus", refreshPermissions);
+    document.addEventListener("visibilitychange", refreshOnVisibility);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshPermissions);
+      document.removeEventListener("visibilitychange", refreshOnVisibility);
+    };
+  }, [storedUser.id, storedUser.role]);
 
   useEffect(() => {
     const stored = getStoredUserObject() || {};

@@ -2,11 +2,9 @@
 import { Navigate, useLocation } from "react-router-dom";
 import React from "react";
 import { readLastVisitedRoute } from "../utils/persistence";
-import {
-  clearAuthState,
-  getStoredUser,
-} from "../utils/authStorage";
+import { clearAuthState } from "../utils/authStorage";
 import { shouldRestrictAppToBilling, isSubscriptionExpired } from "../utils/clinicAccess";
+import useAuthUser from "../hooks/useAuthUser";
 
 export default function ProtectedRoute({
   children,
@@ -14,14 +12,7 @@ export default function ProtectedRoute({
   requiredPermission,
 }) {
   const location = useLocation();
-  const storedUser = getStoredUser();
-  let user = null;
-
-  try {
-    user = storedUser ? JSON.parse(storedUser) : null;
-  } catch {
-    clearAuthState();
-  }
+  const user = useAuthUser();
 
   if (!user) {
     clearAuthState();
