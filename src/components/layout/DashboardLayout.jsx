@@ -56,6 +56,8 @@ import {
   resolveSubscriptionEndDate,
 } from "../../utils/clinicAccess";
 
+const MAX_AVATAR_FILE_SIZE = 10 * 1024 * 1024;
+
 function NavItem({
   icon: Icon,
   label,
@@ -552,6 +554,15 @@ export default function DashboardLayout() {
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+
+    if (file.size > MAX_AVATAR_FILE_SIZE) {
+      setProfileToast({
+        message: "Profile picture must be 10 MB or smaller.",
+        type: "error",
+      });
+      e.target.value = "";
+      return;
+    }
 
     try {
       setUploadingAvatar(true);

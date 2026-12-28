@@ -11,6 +11,7 @@ import ConfirmModal from "../components/ui/ConfirmModal";
 import usePersistentState from "../hooks/usePersistentState";
 import { getStoredUserObject } from "../utils/authStorage";
 import { hasEnterpriseAccess } from "../utils/clinicAccess";
+import { resolveAssetUrl } from "../utils/assetUrl";
 
 const initialSignupDraft = {
   name: "",
@@ -583,8 +584,16 @@ export default function Signup() {
                            <MotionTr key={member.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`hover:bg-slate-50/50 transition-colors ${!member.isActive ? "bg-slate-50/80" : "bg-white"}`}>
                              <td className="px-6 py-4">
                                 <div className="flex items-center gap-3">
-                                   <div className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 font-bold uppercase tracking-wider ${isCurrentUser ? "bg-primary-100 text-primary-700 border border-primary-200" : "bg-slate-100 text-slate-600 border border-slate-200"}`}>
-                                      {member.name.slice(0, 2)}
+                                   <div className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden font-bold uppercase tracking-wider ${isCurrentUser ? "bg-primary-100 text-primary-700 border border-primary-200" : "bg-slate-100 text-slate-600 border border-slate-200"}`}>
+                                      {member.avatarUrl ? (
+                                        <img
+                                          src={resolveAssetUrl(member.avatarUrl)}
+                                          alt={`${member.name}'s profile`}
+                                          className="h-full w-full object-cover"
+                                        />
+                                      ) : (
+                                        member.name.slice(0, 2)
+                                      )}
                                    </div>
                                    <div>
                                       <p className="font-bold text-slate-900 flex items-center">
