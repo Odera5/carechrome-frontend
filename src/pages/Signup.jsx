@@ -33,16 +33,16 @@ const ROLE_LABELS = {
 export default function Signup() {
   const MotionDiv = motion.div;
   const MotionTr = motion.tr;
-  const [signupDraft, setSignupDraft, clearSignupDraft] = usePersistentState(
+  const [signupDraft, setSignupDraft] = usePersistentState(
     "carechrome:draft:signup",
     initialSignupDraft,
   );
   const {
     name,
-    email,
-    password,
     customRoleTitle,
   } = signupDraft;
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const role =
     signupDraft.role === "billing_staff" ? "nurse" : signupDraft.role || "nurse";
   const canAccessBilling =
@@ -104,6 +104,13 @@ export default function Signup() {
   const updateSignupDraft = (patch) =>
     setSignupDraft((current) => ({ ...current, ...patch }));
 
+  useEffect(() => {
+    setSignupDraft((current) => {
+      if (!current.email && !current.password) return current;
+      return { ...current, email: "", password: "" };
+    });
+  }, [setSignupDraft]);
+
   const toggleAssignedBranch = (branchId) =>
     updateSignupDraft({
       assignedBranchIds: signupAssignedBranchIds.includes(branchId)
@@ -116,6 +123,8 @@ export default function Signup() {
       ...initialSignupDraft,
       assignedBranchIds: currentUser?.branchId ? [currentUser.branchId] : []
     }); 
+    setEmail("");
+    setPassword("");
   };
 
   const submitStaffCreation = async () => {
@@ -423,15 +432,15 @@ export default function Signup() {
           <Card className="border border-surface-200 shadow-sm">
             <CardContent className="p-6">
               <h3 className="font-bold text-lg mb-6 mt-3 flex items-center text-slate-900"><UserPlus size={18} className="mr-2 text-primary-500" /> Provision Account</h3>
-              <form onSubmit={handleSignup} className="space-y-4">
+              <form onSubmit={handleSignup} autoComplete="off" className="space-y-4">
                 <Input label="Full Name *" value={name} onChange={(e) => updateSignupDraft({ name: e.target.value })} icon={UserPlus} className="bg-slate-50" />
-                <Input label="Email Address *" type="email" value={email} onChange={(e) => updateSignupDraft({ email: e.target.value })} icon={Mail} className="bg-slate-50" />
+                <Input label="Email Address *" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} icon={Mail} className="bg-slate-50" />
                 
                 <div className="space-y-1.5">
                    <label className="text-sm font-medium text-slate-700">Password *</label>
                    <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Key size={18} className="text-slate-400" /></div>
-                      <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => updateSignupDraft({ password: e.target.value })} className="w-full rounded-xl border border-slate-200 pl-10 pr-12 py-3 bg-slate-50 text-sm focus:ring-primary-500 shadow-sm h-[46px]" />
+                      <input type={showPassword ? "text" : "password"} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-slate-200 pl-10 pr-12 py-3 bg-slate-50 text-sm focus:ring-primary-500 shadow-sm h-[46px]" />
                       <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 font-medium text-xs uppercase tracking-wider">{showPassword ? "Hide" : "Show"}</button>
                    </div>
                 </div>
