@@ -450,7 +450,7 @@ export default function AppointmentSchedule({ patientId = null }) {
                       <div className="space-y-2 mt-auto">
                         <div className="flex items-center text-sm text-slate-600 font-medium">
                           <CalendarIcon size={16} className="mr-3 text-slate-400 shrink-0" />
-                          {parseAppointmentCalendarDate(apt.appointmentDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                          {parseAppointmentCalendarDate(apt.appointmentDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                       </div>
                       <div className="flex items-center text-sm text-slate-600">
                         <Clock size={16} className="mr-3 text-slate-400 shrink-0" />
