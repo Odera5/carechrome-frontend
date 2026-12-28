@@ -33,6 +33,15 @@ export default function Login() {
   const { email, rememberMe } = loginDraft;
 
   React.useEffect(() => {
+    if (new URLSearchParams(location.search).get("reason") === "suspended") {
+      setError(
+        "Your account has been suspended. Contact your clinic administrator to restore access.",
+      );
+      setSuccess("");
+      window.history.replaceState({}, document.title, "/login");
+      return;
+    }
+
     if (location.state?.successMessage || location.state?.email) {
       if (location.state?.email) {
         setLoginDraft((current) => ({
@@ -45,7 +54,7 @@ export default function Login() {
       setSuccess(location.state.successMessage);
       window.history.replaceState({}, document.title);
     }
-  }, [location.state, setError, setLoginDraft, setSuccess]);
+  }, [location.search, location.state, setError, setLoginDraft, setSuccess]);
 
   const canResendVerification =
     error ===

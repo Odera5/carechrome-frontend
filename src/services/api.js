@@ -104,9 +104,25 @@ api.interceptors.response.use(
       } catch (refreshError) {
         clearAuthState();
         triggerAuthReset();
-        window.location.href = "/login";
+        const isAccountSuspended =
+          refreshError.response?.data?.errorCode === "ACCOUNT_SUSPENDED";
+        window.location.href = isAccountSuspended
+          ? "/login?reason=suspended"
+          : "/login";
         return Promise.reject(refreshError);
       }
+    }
+
+    if (
+      error.response?.status === 403 &&
+      error.response?.data?.errorCode === "ACCOUNT_SUSPENDED" &&
+      !isAuthEndpoint &&
+      !isRefreshEndpoint
+    ) {
+      clearAuthState();
+      triggerAuthReset();
+      window.location.href = "/login?reason=suspended";
+      return Promise.reject(error);
     }
 
     if (

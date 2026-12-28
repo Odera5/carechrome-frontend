@@ -236,7 +236,7 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     const userId = storedUser.id;
-    if (!userId || ["admin", "billing_staff"].includes(storedUser.role)) return;
+    if (!userId) return;
 
     let active = true;
     let refreshInFlight = false;
@@ -279,7 +279,7 @@ export default function DashboardLayout() {
       window.removeEventListener("focus", refreshPermissions);
       document.removeEventListener("visibilitychange", refreshOnVisibility);
     };
-  }, [storedUser.id, storedUser.role]);
+  }, [storedUser.id]);
 
   useEffect(() => {
     const stored = getStoredUserObject() || {};
