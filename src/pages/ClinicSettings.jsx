@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Settings, Building, Mail, Phone, MapPin, User, DollarSign, AlertTriangle, Save, Power, ArrowLeft, Image as ImageIcon, Palette, Lock, Link as LinkIcon, Copy, CheckCircle, Crown, Upload, Trash2, Plus, Edit2, Globe, Clock } from "lucide-react";
+import { Settings, Building, Mail, Phone, MapPin, User, DollarSign, AlertTriangle, Save, Power, ArrowLeft, Image as ImageIcon, Palette, Lock, Link as LinkIcon, Copy, CheckCircle, Crown, Upload, Trash2, Plus, Edit2, Globe, Clock, Search } from "lucide-react";
 import api, { logoutCurrentUser } from "../services/api";
 import { DEFAULT_PROCEDURE_PRESETS, formatNaira, normalizeProcedurePresets } from "../constants/billing";
 import { Card, CardContent } from "../components/ui/Card";
@@ -112,6 +112,7 @@ export default function ClinicSettings() {
   const [editingPresets, setEditingPresets] = useState({});
   const [presetOriginals, setPresetOriginals] = useState({});
   const [customInputs, setCustomInputs] = useState({});
+  const [timeZoneSearch, setTimeZoneSearch] = useState("");
   const [editingReminders, setEditingReminders] = useState({});
   const [reminderOriginals, setReminderOriginals] = useState({});
 
@@ -427,6 +428,14 @@ export default function ClinicSettings() {
   }, [hasSavedClinicDraft, navigate, setForm]);
 
   const handleChange = (e) => setForm(c => ({ ...c, [e.target.name]: e.target.value }));
+  const filteredTimeZoneGroups = Object.entries(TIME_ZONE_GROUPS)
+    .map(([region, timeZones]) => [
+      region,
+      timeZones.filter((timeZone) =>
+        timeZone.toLowerCase().includes(timeZoneSearch.trim().toLowerCase()),
+      ),
+    ])
+    .filter(([, timeZones]) => timeZones.length > 0);
   const handleProcedurePriceChange = (index, value) => {
     setForm(c => ({
       ...c, procedurePresetPrices: c.procedurePresetPrices.map((preset, i) => i === index ? { ...preset, unitPrice: value === "" ? "" : Number(value) } : preset)
@@ -697,11 +706,27 @@ export default function ClinicSettings() {
                       </div>
 
                       <div>
+                        <Input
+                          label="Search time zones"
+                          type="search"
+                          value={timeZoneSearch}
+                          onChange={(event) =>
+                            setTimeZoneSearch(event.target.value)
+                          }
+                          placeholder="Search: Lagos, London, New York"
+                          icon={Search}
+                          className="bg-white"
+                        />
+                      </div>
+                      <div>
                         <Select
                           label="Clinic time zone *"
                           name="timeZone"
                           value={form.timeZone || "Africa/Lagos"}
-                          onChange={handleChange}
+                          onChange={(event) => {
+                            handleChange(event);
+                            setTimeZoneSearch("");
+                          }}
                           required
                           icon={Globe}
                           className="bg-white"
@@ -709,7 +734,18 @@ export default function ClinicSettings() {
                           <option value="" disabled>
                             Select a time zone
                           </option>
-                          {Object.entries(TIME_ZONE_GROUPS).map(
+                          {form.timeZone &&
+                            !filteredTimeZoneGroups.some(([, timeZones]) =>
+                              timeZones.includes(form.timeZone),
+                            ) && (
+                              <option value={form.timeZone}>
+                                Current: {form.timeZone}
+                              </option>
+                            )}
+                          {filteredTimeZoneGroups.length === 0 && (
+                            <option disabled>No matching time zones</option>
+                          )}
+                          {filteredTimeZoneGroups.map(
                             ([region, timeZones]) => (
                               <optgroup key={region} label={region}>
                                 {timeZones.map((timeZone) => (
@@ -720,12 +756,6 @@ export default function ClinicSettings() {
                               </optgroup>
                             ),
                           )}
-                          {form.timeZone &&
-                            !TIME_ZONE_OPTIONS.includes(form.timeZone) && (
-                              <option value={form.timeZone}>
-                                {form.timeZone}
-                              </option>
-                            )}
                         </Select>
                         <p className="mt-1 text-xs text-slate-500">
                           This controls appointment and reminder timing. Choose the clinic’s local time zone.
