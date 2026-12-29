@@ -44,6 +44,50 @@ const isValidClinicTimeZone = (value) => {
 
 const PRESET_DESCRIPTIONS = Array.from(new Set(DEFAULT_PROCEDURE_PRESETS.map(p => p.description)));
 const PRESET_CATEGORIES = Array.from(new Set(DEFAULT_PROCEDURE_PRESETS.map(p => p.category)));
+const FALLBACK_TIME_ZONES = [
+  "Africa/Accra",
+  "Africa/Cairo",
+  "Africa/Johannesburg",
+  "Africa/Lagos",
+  "Africa/Nairobi",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "America/New_York",
+  "America/Sao_Paulo",
+  "America/Toronto",
+  "Asia/Dubai",
+  "Asia/Hong_Kong",
+  "Asia/Kolkata",
+  "Asia/Riyadh",
+  "Asia/Seoul",
+  "Asia/Shanghai",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Perth",
+  "Australia/Sydney",
+  "Europe/Amsterdam",
+  "Europe/Berlin",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Moscow",
+  "Pacific/Auckland",
+  "UTC",
+];
+const TIME_ZONE_OPTIONS = Array.from(
+  new Set([
+    "UTC",
+    ...(typeof Intl.supportedValuesOf === "function"
+      ? Intl.supportedValuesOf("timeZone")
+      : FALLBACK_TIME_ZONES),
+  ]),
+).sort();
+const TIME_ZONE_GROUPS = TIME_ZONE_OPTIONS.reduce((groups, timeZone) => {
+  const [region] = timeZone.split("/");
+  const groupName = timeZone.includes("/") ? region : "Other";
+  groups[groupName] = [...(groups[groupName] || []), timeZone];
+  return groups;
+}, {});
 
 
 
@@ -653,18 +697,38 @@ export default function ClinicSettings() {
                       </div>
 
                       <div>
-                        <Input
-                          label="Clinic time zone"
+                        <Select
+                          label="Clinic time zone *"
                           name="timeZone"
                           value={form.timeZone || "Africa/Lagos"}
                           onChange={handleChange}
-                          placeholder="Africa/Lagos"
                           required
-                          icon={MapPin}
+                          icon={Globe}
                           className="bg-white"
-                        />
+                        >
+                          <option value="" disabled>
+                            Select a time zone
+                          </option>
+                          {Object.entries(TIME_ZONE_GROUPS).map(
+                            ([region, timeZones]) => (
+                              <optgroup key={region} label={region}>
+                                {timeZones.map((timeZone) => (
+                                  <option key={timeZone} value={timeZone}>
+                                    {timeZone.replaceAll("_", " ")}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ),
+                          )}
+                          {form.timeZone &&
+                            !TIME_ZONE_OPTIONS.includes(form.timeZone) && (
+                              <option value={form.timeZone}>
+                                {form.timeZone}
+                              </option>
+                            )}
+                        </Select>
                         <p className="mt-1 text-xs text-slate-500">
-                          Use an IANA time zone identifier. It controls appointment and reminder timing. Example: Africa/Lagos.
+                          This controls appointment and reminder timing. Choose the clinic’s local time zone.
                         </p>
                       </div>
 
