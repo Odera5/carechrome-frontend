@@ -1237,7 +1237,7 @@ export default function ClinicSettings() {
               {deactivateStep === 1 && (
                 <form onSubmit={initiateDeactivation}>
                   <p className="text-sm font-semibold text-red-600 bg-red-50 p-3 rounded-lg mb-4 border border-red-100">
-                    Warning: All clinic data may be lost when deactivated. All staff will be logged out immediately.
+                    Deactivation immediately blocks clinic access and disables automatic Paystack renewal where applicable. Previous payments are not refunded, and this action does not delete clinic data.
                   </p>
                   <p className="text-sm text-slate-600 mb-4">
                     Please enter your password to confirm your identity before proceeding.
