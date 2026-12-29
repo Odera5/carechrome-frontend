@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Settings, Building, Mail, Phone, MapPin, User, DollarSign, AlertTriangle, Save, Power, ArrowLeft, Image as ImageIcon, Palette, Lock, Link as LinkIcon, Copy, CheckCircle, Crown, Upload, Trash2, Plus, Edit2, Globe, Clock, Search } from "lucide-react";
+import { Settings, Building, Mail, Phone, MapPin, User, DollarSign, AlertTriangle, Save, Power, ArrowLeft, Image as ImageIcon, Palette, Lock, Link as LinkIcon, Copy, CheckCircle, Crown, Upload, Trash2, Plus, Edit2, Globe, Clock, Search, ChevronDown, Check } from "lucide-react";
 import api, { logoutCurrentUser } from "../services/api";
 import { DEFAULT_PROCEDURE_PRESETS, formatNaira, normalizeProcedurePresets } from "../constants/billing";
 import { Card, CardContent } from "../components/ui/Card";
@@ -89,6 +89,141 @@ const TIME_ZONE_GROUPS = TIME_ZONE_OPTIONS.reduce((groups, timeZone) => {
   return groups;
 }, {});
 
+function SearchableTimeZoneSelect({ value, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const searchRef = useRef(null);
+  const filteredGroups = Object.entries(TIME_ZONE_GROUPS)
+    .map(([region, timeZones]) => [
+      region,
+      timeZones.filter((timeZone) =>
+        timeZone.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+    ])
+    .filter(([, timeZones]) => timeZones.length > 0);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    searchRef.current?.focus();
+
+    const handlePointerDown = (event) => {
+      if (!containerRef.current?.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
+  return (
+    <div ref={containerRef}>
+      <label className="mb-2 block text-sm font-medium text-slate-700">
+        Clinic time zone <span className="text-red-600">*</span>
+      </label>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        className="flex h-11 w-full items-center rounded-xl border border-surface-200 bg-white px-3 text-left text-sm text-slate-800 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      >
+        <Globe size={18} className="mr-3 shrink-0 text-slate-400" />
+        <span className="flex-1 truncate">{value || "Select a time zone"}</span>
+        <ChevronDown
+          size={16}
+          className={`ml-2 shrink-0 text-slate-400 transition-transform ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+      {isOpen && (
+        <div className="mt-2 overflow-hidden rounded-xl border border-surface-200 bg-white shadow-lg">
+          <div className="border-b border-surface-100 p-2">
+            <label className="sr-only" htmlFor="clinic-time-zone-search">
+              Search time zones
+            </label>
+            <div className="relative">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                ref={searchRef}
+                id="clinic-time-zone-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search time zones..."
+                className="h-10 w-full rounded-lg border border-surface-200 bg-white pl-9 pr-3 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+          <div
+            role="listbox"
+            aria-label="Clinic time zones"
+            className="max-h-64 overflow-y-auto p-1"
+          >
+            {filteredGroups.length === 0 ? (
+              <p className="px-3 py-4 text-sm text-slate-500">
+                No matching time zones.
+              </p>
+            ) : (
+              filteredGroups.map(([region, timeZones]) => (
+                <div key={region}>
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    {region}
+                  </p>
+                  {timeZones.map((timeZone) => (
+                    <button
+                      key={timeZone}
+                      type="button"
+                      role="option"
+                      aria-selected={value === timeZone}
+                      onClick={() => {
+                        onChange(timeZone);
+                        setIsOpen(false);
+                        setSearch("");
+                      }}
+                      className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50 ${
+                        value === timeZone
+                          ? "bg-primary-50 font-semibold text-primary-700"
+                          : "text-slate-700"
+                      }`}
+                    >
+                      <span className="flex-1">
+                        {timeZone.replaceAll("_", " ")}
+                      </span>
+                      {value === timeZone && <Check size={16} />}
+                    </button>
+                  ))}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+      <p className="mt-1 text-xs text-slate-500">
+        This controls appointment and reminder timing. Choose the clinic’s local
+        time zone.
+      </p>
+    </div>
+  );
+}
+
 
 
 export default function ClinicSettings() {
@@ -112,7 +247,6 @@ export default function ClinicSettings() {
   const [editingPresets, setEditingPresets] = useState({});
   const [presetOriginals, setPresetOriginals] = useState({});
   const [customInputs, setCustomInputs] = useState({});
-  const [timeZoneSearch, setTimeZoneSearch] = useState("");
   const [editingReminders, setEditingReminders] = useState({});
   const [reminderOriginals, setReminderOriginals] = useState({});
 
@@ -428,14 +562,6 @@ export default function ClinicSettings() {
   }, [hasSavedClinicDraft, navigate, setForm]);
 
   const handleChange = (e) => setForm(c => ({ ...c, [e.target.name]: e.target.value }));
-  const filteredTimeZoneGroups = Object.entries(TIME_ZONE_GROUPS)
-    .map(([region, timeZones]) => [
-      region,
-      timeZones.filter((timeZone) =>
-        timeZone.toLowerCase().includes(timeZoneSearch.trim().toLowerCase()),
-      ),
-    ])
-    .filter(([, timeZones]) => timeZones.length > 0);
   const handleProcedurePriceChange = (index, value) => {
     setForm(c => ({
       ...c, procedurePresetPrices: c.procedurePresetPrices.map((preset, i) => i === index ? { ...preset, unitPrice: value === "" ? "" : Number(value) } : preset)
@@ -705,62 +831,12 @@ export default function ClinicSettings() {
                          </div>
                       </div>
 
-                      <div>
-                        <Input
-                          label="Search time zones"
-                          type="search"
-                          value={timeZoneSearch}
-                          onChange={(event) =>
-                            setTimeZoneSearch(event.target.value)
-                          }
-                          placeholder="Search: Lagos, London, New York"
-                          icon={Search}
-                          className="bg-white"
-                        />
-                      </div>
-                      <div>
-                        <Select
-                          label="Clinic time zone *"
-                          name="timeZone"
-                          value={form.timeZone || "Africa/Lagos"}
-                          onChange={(event) => {
-                            handleChange(event);
-                            setTimeZoneSearch("");
-                          }}
-                          required
-                          icon={Globe}
-                          className="bg-white"
-                        >
-                          <option value="" disabled>
-                            Select a time zone
-                          </option>
-                          {form.timeZone &&
-                            !filteredTimeZoneGroups.some(([, timeZones]) =>
-                              timeZones.includes(form.timeZone),
-                            ) && (
-                              <option value={form.timeZone}>
-                                Current: {form.timeZone}
-                              </option>
-                            )}
-                          {filteredTimeZoneGroups.length === 0 && (
-                            <option disabled>No matching time zones</option>
-                          )}
-                          {filteredTimeZoneGroups.map(
-                            ([region, timeZones]) => (
-                              <optgroup key={region} label={region}>
-                                {timeZones.map((timeZone) => (
-                                  <option key={timeZone} value={timeZone}>
-                                    {timeZone.replaceAll("_", " ")}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            ),
-                          )}
-                        </Select>
-                        <p className="mt-1 text-xs text-slate-500">
-                          This controls appointment and reminder timing. Choose the clinic’s local time zone.
-                        </p>
-                      </div>
+                      <SearchableTimeZoneSelect
+                        value={form.timeZone || "Africa/Lagos"}
+                        onChange={(timeZone) =>
+                          setForm((current) => ({ ...current, timeZone }))
+                        }
+                      />
 
                       <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-6">
                          <div className="mb-4">
