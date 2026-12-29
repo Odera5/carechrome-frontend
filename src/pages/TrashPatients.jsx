@@ -160,7 +160,7 @@ export default function TrashPatients() {
       <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-amber-800 text-sm">
         <AlertCircle size={18} className="shrink-0 mt-0.5 text-amber-600" />
         <div>
-          <span className="font-semibold">Notice:</span> Patient charts are permanently deleted six months after being moved to Trash unless restored. Charts with billing records are retained.
+          <span className="font-semibold">Notice:</span> Patient folders are permanently deleted six months after being moved to Trash unless restored. Folders with billing records are retained.
         </div>
       </div>
 
