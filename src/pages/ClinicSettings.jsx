@@ -20,6 +20,7 @@ import { getStoredUserObject, updateStoredUser } from "../utils/authStorage";
 const initialForm = {
   clinicName: "", clinicEmail: "", clinicPhone: "", clinicCountry: "", clinicCity: "", clinicAddress: "", contactPerson: "",
   logoUrl: "", brandColor: "#0f172a",
+  timeZone: "Africa/Lagos",
   appointmentOpeningTime: "09:00",
   appointmentClosingTime: "17:00",
   reminderOffsets: [1440, 120],
@@ -30,6 +31,15 @@ const parseClinicTime = (value) => {
   if (!/^(?:[01]\d|2[0-3]):(?:00|30)$/.test(value || "")) return null;
   const [hours, minutes] = value.split(":").map(Number);
   return hours * 60 + minutes;
+};
+
+const isValidClinicTimeZone = (value) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value.trim() });
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const PRESET_DESCRIPTIONS = Array.from(new Set(DEFAULT_PROCEDURE_PRESETS.map(p => p.description)));
@@ -345,6 +355,7 @@ export default function ClinicSettings() {
             clinicName: clinic?.name || "", clinicEmail: clinic?.email || "", clinicPhone: clinic?.phone || "",
             clinicCountry: clinic?.country || "", clinicCity: clinic?.city || "", clinicAddress: clinic?.address || "", contactPerson: clinic?.contactPerson || "",
             logoUrl: clinic?.logoUrl || "", brandColor: clinic?.brandColor || "#0f172a",
+            timeZone: clinic?.timeZone || "Africa/Lagos",
             appointmentOpeningTime: clinic?.appointmentOpeningTime || "09:00",
             appointmentClosingTime: clinic?.appointmentClosingTime || "17:00",
             reminderOffsets: clinic?.reminderOffsets || [1440, 120],
@@ -354,6 +365,7 @@ export default function ClinicSettings() {
           setForm((current) => ({
             ...initialForm,
             ...current,
+            timeZone: current.timeZone ?? clinic?.timeZone ?? "Africa/Lagos",
             appointmentOpeningTime:
               current.appointmentOpeningTime ??
               clinic?.appointmentOpeningTime ??
@@ -398,6 +410,14 @@ export default function ClinicSettings() {
     let payload = { ...dataToSave };
 
     if (section === "profile") {
+      if (!isValidClinicTimeZone(payload.timeZone || "")) {
+        return setToast({
+          show: true,
+          message: "Enter a valid IANA time zone, such as Africa/Lagos.",
+          type: "error",
+        });
+      }
+
       const openingMinutes = parseClinicTime(payload.appointmentOpeningTime);
       const closingMinutes = parseClinicTime(payload.appointmentClosingTime);
       if (
@@ -413,6 +433,7 @@ export default function ClinicSettings() {
         });
       }
     } else {
+      delete payload.timeZone;
       delete payload.appointmentOpeningTime;
       delete payload.appointmentClosingTime;
     }
@@ -478,6 +499,7 @@ export default function ClinicSettings() {
           clinicAddress: clinic.address || "",
           contactPerson: clinic.contactPerson || "",
           logoUrl: clinic.logoUrl || "",
+          timeZone: clinic.timeZone || "Africa/Lagos",
           appointmentOpeningTime: clinic.appointmentOpeningTime || "09:00",
           appointmentClosingTime: clinic.appointmentClosingTime || "17:00",
           reminderOffsets: clinic.reminderOffsets || [1440, 120],
@@ -628,6 +650,22 @@ export default function ClinicSettings() {
                            <label className="text-sm font-semibold text-slate-700">Clinic Address</label>
                            <textarea name="clinicAddress" value={form.clinicAddress} onChange={handleChange} className="w-full rounded-xl border border-slate-200 p-3 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm resize-none" rows="3" />
                          </div>
+                      </div>
+
+                      <div>
+                        <Input
+                          label="Clinic time zone"
+                          name="timeZone"
+                          value={form.timeZone || "Africa/Lagos"}
+                          onChange={handleChange}
+                          placeholder="Africa/Lagos"
+                          required
+                          icon={MapPin}
+                          className="bg-white"
+                        />
+                        <p className="mt-1 text-xs text-slate-500">
+                          Use an IANA time zone identifier. It controls appointment and reminder timing. Example: Africa/Lagos.
+                        </p>
                       </div>
 
                       <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-6">
