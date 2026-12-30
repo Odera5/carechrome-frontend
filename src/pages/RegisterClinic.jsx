@@ -13,11 +13,13 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 import Input from "../components/ui/Input";
+import PhoneNumberInput from "../components/ui/PhoneNumberInput";
 import Button from "../components/ui/Button";
 import usePersistentState from "../hooks/usePersistentState";
 import TurnstileWidget from "../components/ui/TurnstileWidget";
 import carechromeGreen from "../assets/CareChrome-green.webp";
 import { COUNTRIES } from "../constants/countries";
+import { normalizePhoneNumber } from "../utils/contactValidation";
 
 const initialForm = {
   clinicName: "",
@@ -29,17 +31,6 @@ const initialForm = {
   adminName: "",
   adminEmail: "",
 };
-
-function CountryFlag({ country, className = "" }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center text-base leading-none ${className}`}
-      aria-hidden="true"
-    >
-      {country?.flag || ""}
-    </span>
-  );
-}
 
 function CountrySelect({ label, name, value, onChange }) {
   const dropdownRef = useRef(null);
@@ -88,9 +79,6 @@ function CountrySelect({ label, name, value, onChange }) {
         >
           <Globe size={18} className="mr-3 shrink-0 text-slate-400" />
           <span className="flex min-w-0 flex-1 items-center gap-2">
-            {selectedCountry ? (
-              <CountryFlag country={selectedCountry} className="h-4 w-6" />
-            ) : null}
             <span
               className={selectedCountry ? "truncate" : "truncate text-slate-400"}
             >
@@ -133,7 +121,6 @@ function CountrySelect({ label, name, value, onChange }) {
                     role="option"
                     aria-selected={isSelected}
                   >
-                    <CountryFlag country={country} className="h-4 w-6" />
                     <span className="truncate">{country.name}</span>
                   </button>
                 );
@@ -149,6 +136,7 @@ function CountrySelect({ label, name, value, onChange }) {
 export default function RegisterClinic() {
   const navigate = useNavigate();
   const MotionDiv = motion.div;
+  const [phoneRegion, setPhoneRegion] = useState("NG");
   const [form, setForm, clearFormDraft] = usePersistentState(
     "carechrome:draft:register-clinic",
     initialForm,
@@ -183,11 +171,20 @@ export default function RegisterClinic() {
     setError("");
     setSuccess("");
 
+    const clinicPhone = form.clinicPhone.trim()
+      ? normalizePhoneNumber(form.clinicPhone, phoneRegion)
+      : "";
+    if (form.clinicPhone.trim() && !clinicPhone) {
+      setError("Enter a valid phone number for the selected country.");
+      setLoading(false);
+      return;
+    }
+
     const payload = {
       ...form,
       clinicName: form.clinicName.trim(),
       clinicEmail: form.clinicEmail.trim(),
-      clinicPhone: form.clinicPhone.trim(),
+      clinicPhone,
       clinicCountry: form.clinicCountry.trim(),
       clinicCity: form.clinicCity.trim(),
       clinicAddress: form.clinicAddress.trim(),
@@ -367,14 +364,14 @@ export default function RegisterClinic() {
                   placeholder="contact@clinic.com"
                   required
                 />
-                <Input
+                <PhoneNumberInput
                   label="Phone Number"
                   name="clinicPhone"
-                  type="text"
                   icon={Phone}
                   value={form.clinicPhone}
                   onChange={handleChange}
-                  placeholder="+1 (555) 000-0000"
+                  region={phoneRegion}
+                  onCountryChange={setPhoneRegion}
                 />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
