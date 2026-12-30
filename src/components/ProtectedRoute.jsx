@@ -1,6 +1,6 @@
 // src/components/ProtectedRoute.jsx
 import { Navigate, useLocation } from "react-router-dom";
-import React from "react";
+import React, { useEffect } from "react";
 import { readLastVisitedRoute } from "../utils/persistence";
 import { clearAuthState } from "../utils/authStorage";
 import { shouldRestrictAppToBilling, isSubscriptionExpired } from "../utils/clinicAccess";
@@ -13,9 +13,16 @@ export default function ProtectedRoute({
 }) {
   const location = useLocation();
   const user = useAuthUser();
+  const expiredNonAdmin =
+    isSubscriptionExpired(user?.clinic) && user?.role !== "admin";
+
+  useEffect(() => {
+    if (!user || expiredNonAdmin) {
+      clearAuthState();
+    }
+  }, [user, expiredNonAdmin]);
 
   if (!user) {
-    clearAuthState();
     return <Navigate to="/login" state={{ from: readLastVisitedRoute() }} replace />;
   }
 
@@ -31,8 +38,7 @@ export default function ProtectedRoute({
     return <Navigate to="/upgrade" replace />;
   }
 
-  if (isSubscriptionExpired(user?.clinic) && user?.role !== "admin") {
-    clearAuthState();
+  if (expiredNonAdmin) {
     return <Navigate to="/login" replace />;
   }
 
