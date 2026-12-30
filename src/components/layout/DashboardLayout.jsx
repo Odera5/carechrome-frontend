@@ -676,7 +676,7 @@ export default function DashboardLayout() {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
     await logoutCurrentUser();
-    window.location.href = "/login";
+    navigate("/login", { replace: true });
   };
 
   const handleNavClick = (path) => {
