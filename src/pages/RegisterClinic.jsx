@@ -372,6 +372,7 @@ export default function RegisterClinic() {
                   onChange={handleChange}
                   region={phoneRegion}
                   onCountryChange={setPhoneRegion}
+                  showCountryCodeHint={false}
                 />
               </div>
               <div className="grid gap-4 md:grid-cols-2">

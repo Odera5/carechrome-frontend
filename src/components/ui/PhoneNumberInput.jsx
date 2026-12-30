@@ -17,6 +17,7 @@ export default function PhoneNumberInput({
   onCountryChange,
   region = "",
   required = false,
+  showCountryCodeHint = true,
   value = "",
 }) {
   const parsedValue = String(value).trim().startsWith("+")
@@ -125,9 +126,11 @@ export default function PhoneNumberInput({
           />
         </div>
       </div>
-      <p className="mt-1 text-xs text-slate-500">
-        Enter the number without its country code; the selected code is added automatically.
-      </p>
+      {showCountryCodeHint && (
+        <p className="mt-1 text-xs text-slate-500">
+          Enter the number without its country code; the selected code is added automatically.
+        </p>
+      )}
       {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
     </div>
   );
