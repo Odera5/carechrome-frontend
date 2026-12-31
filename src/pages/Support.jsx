@@ -8,8 +8,8 @@ import carechromeLogo from "../assets/CareChrome-green.webp";
 
 const supportEmail = "support@carechrome.com";
 const infoEmail = "info@carechrome.com";
-const whatsappNumber = "+2348068073362";
-const whatsappLink = "https://wa.me/2348068073362";
+const whatsappNumber = "+2348126263150";
+const whatsappLink = "https://wa.me/2348126263150";
 
 export default function Support() {
   return (
